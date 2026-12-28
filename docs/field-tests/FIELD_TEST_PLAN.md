@@ -4,7 +4,7 @@
 
 ## Before any test
 
-The owner is the remote pilot and decides whether to fly.
+The owner is the remote pilot and decides whether to fly. AirMapper 0.9 contains the generator (`field-tests/generator.html`) and a log for the results: Help or "What each strategy needs", then *Field tests*. A strategy becomes *verified* only when every test that it depends on is recorded as passed.
 
 1. Check that the site, height and date are legal and that airspace is open. See the regulation section in `../research/GIS_SOURCES.md`.
 2. Choose an open, empty field with clear line of sight. No people, roads, buildings or wires under or near the route.

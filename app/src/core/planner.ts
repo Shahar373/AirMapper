@@ -283,7 +283,7 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
   const s = p.settings, list = jobs(p, f, b, opt), issues: Issue[] = [...list.issues]; if (list.failed) return { mission: null, issues };
   const home = p.takeoff ? f.xy(p.takeoff.at) : null, seq = sequence(list.passes, list.rank, home), e = elevation(p, f), straight = seq.some(x => x.pass.s.execution === 'stop' || !!x.pass.spec.views);
   if (straight && seq.some(x => x.pass.s.execution !== 'stop' && !x.pass.spec.views)) issues.push({ code: 'mixed-path', severity: 'info' });
-  const wps: Waypoint[] = [], caps: CaptureEvent[] = [], passes: PassInfo[] = [], pos: XY[] = []; let lost = 0, blockedLegs = 0, id = 0, residual = 0;
+  const once = new Set<string>(), wps: Waypoint[] = [], caps: CaptureEvent[] = [], passes: PassInfo[] = [], pos: XY[] = []; let lost = 0, blockedLegs = 0, id = 0, residual = 0;
   const bsFor = new Map<number, Barrier[]>(), getBs = (alt: number) => { const k = Math.round(alt * 100) / 100; let v = bsFor.get(k); if (!v) bsFor.set(k, v = barriers(p, f, k)); return v; };
   const push = (at: XY, o: Partial<Waypoint> & { heightM: number }) => {
     pos.push(at); wps.push({ id: `w${++id}`, at: f.ll(at), heightRef: 'takeoff', speed: s.transitSpeed, heading: { mode: 'course' }, pitch: { mode: 'fixed', deg: -90 }, poiId: null, cornerM: 0, trigger: { kind: 'none' }, actions: [], role: 'transit', passId: null, ...o });
@@ -315,10 +315,10 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
       poses.forEach((x, i) => {
         const nx = poses[i + 1], L = nx ? dist(x.q, nx.q) : 1, hold = ps.patternMode === 'hold' && nx && nx.pitch !== x.pitch ? Math.max(0.7, v * (ps.triggerLatencyS + 0.2)) : 0, held = hold > 0 && hold < L - 0.7;
         if (hold && !held) holdFail++;
-        push(x.q, { ...common(x), role: 'capture', cornerM: 0.2, trigger: { kind: 'distance', valueM: Math.ceil((held ? hold : L) + 1) } }); shot(x.q, x.z, x.hdg, x.pitch, pid);
+        push(x.q, { ...common(x), role: 'capture', cornerM: 0.2, trigger: { kind: 'distance', valueM: Math.ceil((held ? hold : L) + 1) } }); once.add(`w${id}`); shot(x.q, x.z, x.hdg, x.pitch, pid);
         if (held) push([x.q[0] + (nx.q[0] - x.q[0]) * hold / L, x.q[1] + (nx.q[1] - x.q[1]) * hold / L], { ...common(x), heightM: x.z + (nx.z - x.z) * hold / L, role: 'capture', cornerM: 0.2 });
       });
-      const prev = poses[poses.length - 2] ?? first, L = dist(prev.q, last.q), u: XY = L > 0.01 ? [(last.q[0] - prev.q[0]) / L, (last.q[1] - prev.q[1]) / L] : dirIn, z: XY = [last.q[0] + u[0], last.q[1] + u[1]]; if (!blocked(last.q, z, bs)) push(z, { ...common(last), role: 'runout', cornerM: 0.2, speed: s.transitSpeed });
+      const prev = poses[poses.length - 2] ?? first, L = dist(prev.q, last.q), u: XY = L > 0.01 ? [(last.q[0] - prev.q[0]) / L, (last.q[1] - prev.q[1]) / L] : dirIn, z = ([u, [-u[1], u[0]], [u[1], -u[0]], [-u[0], -u[1]]] as XY[]).map((w): XY => [last.q[0] + w[0], last.q[1] + w[1]]).find(q => !blocked(last.q, q, bs)); if (z) push(z, { ...common(last), role: 'runout', cornerM: 0.2, speed: s.transitSpeed });
     };
     let holdFail = 0;
     for (const it of items) {
@@ -343,7 +343,7 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
           let ks: Knot[] = o.knots; if (pass.hardLo) ks = lift(ks, t => pass.band!(at(r.start, t))?.lo ?? -Infinity, e.stepM); return ks.map(x => ({ m: Math.round(x.t / r.d), z: Number.isFinite(x.z) ? Math.round(x.z * 10) / 10 : pass.altM }));
         };
         let ks = fit(); if ((ks.length - 2) * SPLIT_M > r.n * r.d - r.needM + 1e-9 && ks.length > 2) { r = { ...r, start: at(r.start, -r.d / 2), n: r.n + 1 }; ks = fit(); }
-        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = Math.min(1, 0.3 * r.d), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
+        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = Math.max(Math.min(1, 0.3 * r.d), Math.min(MIN_LEG_M, 0.6 * r.d)), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
         const lastJ = ks.length - 2, tEnd = ts[lastJ]! + (r.n - ks[lastJ]!.m) * r.d, end = at(r.start, tEnd), z0 = note(ks[0]!.z), z1 = note(ks[ks.length - 1]!.z), a = at(r.start, -ps.turnM), z = at(end, over + ps.turnM);
         const inOk = ps.turnM > 0 && !blocked(a, r.start, bs), outOk = ps.turnM > 0 && !blocked(end, z, bs);
         link(inOk ? a : r.start, z0, l.pitch);
@@ -368,6 +368,9 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
   if (!opt.flat) {
     if (s.altitudeMode === 'profile') applyProfile(p, f, mission, pos);
     if (e.hasTerrain) { const n = clearTransits(p, f, wps, pos, home, () => `w${++id}`); if (n) issues.push({ code: 'terrain-waypoints', severity: 'info', params: { count: n } }); }
+    const moved = spread(wps, pos, caps, f, (a, b, alt) => !!blocked(a, b, getBs(alt))); if (moved) issues.push({ code: 'leg-spread', severity: 'info', params: { count: moved, distance: MIN_LEG_M } });
+    // A leg that must give one photo stays shorter than its interval, also where its end had to move.
+    wps.forEach((w, i) => { if (once.has(w.id) && w.trigger.kind === 'distance' && i + 1 < wps.length) w.trigger = { kind: 'distance', valueM: Math.max(w.trigger.valueM, Math.ceil(dist(pos[i]!, pos[i + 1]!) + 1)) }; });
     const slow = limitClimb(wps, pos); if (slow.length) issues.push({ code: 'climb-limits-speed', severity: 'info', params: { count: slow.length }, waypoints: slow });
     if (residual > 0.5) issues.push({ code: 'terrain-residual', severity: 'warning', params: { height: Math.round(residual * 10) / 10 } });
   }
@@ -406,6 +409,27 @@ function clearTransits(p: Project, f: Frame, wps: Waypoint[], pos: XY[], home: X
     if (end) { wps.push(...extra); pos.push(...at); } else { wps.unshift(...extra); pos.unshift(...at); } added += extra.length;
   }
   return added;
+}
+/** Litchi refuses legs shorter than 0.6 m. The value keeps a little distance from that after rounding. */
+const MIN_LEG_M = 0.65;
+/** Removes connecting waypoints that lie almost on their neighbour, and moves a photo stop away from the one before it. Returns the number of moved stops. */
+function spread(wps: Waypoint[], pos: XY[], caps: CaptureEvent[], f: Frame, closed: (a: XY, b: XY, alt: number) => boolean): number {
+  const spare = (i: number) => { const w = wps[i]!, a = pos[i - 1], c = pos[i + 1]; return (w.passId === null || w.role === 'runout' && wps[i - 1]?.role === 'runout') && w.trigger.kind === 'none' && !w.actions.length && (!a || !c || !closed(a, c, Math.min(wps[i - 1]!.heightM, w.heightM, wps[i + 1]!.heightM))); }; let moved = 0;
+  for (let i = 0; i < wps.length - 1; i++) {
+    const a = wps[i]!, b = wps[i + 1]!, L = dist(pos[i]!, pos[i + 1]!); if (Math.hypot(L, b.heightM - a.heightM) >= MIN_LEG_M) continue;
+    const drop = spare(i + 1) ? i + 1 : spare(i) ? i : -1; if (drop >= 0) { wps.splice(drop, 1); pos.splice(drop, 1); i = Math.max(-1, i - 2); continue; }
+    // A connecting waypoint that is needed to pass a barrier goes to the nearest clear place at the smallest allowed distance.
+    const free = (w: Waypoint) => w.passId === null && w.trigger.kind === 'none' && !w.actions.length, k = free(b) ? i + 1 : free(a) ? i : -1;
+    if (k >= 0) {
+      const c = pos[k === i ? i + 1 : i]!, q = pos[k]!, alt = Math.min(...[k - 1, k, k + 1].map(j => wps[j]?.heightM ?? Infinity));
+      const spot = Array.from({ length: 24 }, (_, j): XY => [c[0] + Math.sin(j * Math.PI / 12) * MIN_LEG_M, c[1] + Math.cos(j * Math.PI / 12) * MIN_LEG_M]).filter(x => ![pos[k - 1], pos[k + 1]].some(y => y && (closed(x, y, alt) || y !== c && dist(x, y) < MIN_LEG_M))).sort((x, y) => dist(x, q) - dist(y, q))[0];
+      if (spot) { pos[k] = spot; wps[k]!.at = f.ll(spot); } continue;
+    }
+    if (a.role !== 'stop' || b.role !== 'stop') continue; const next = pos[i + 2], [from, on] = L > 0.01 ? [pos[i]!, pos[i + 1]!] : next && dist(pos[i]!, next) > 0.01 ? [pos[i]!, next] : [pos[i - 1] ?? pos[i]!, pos[i + 1]!], D = dist(from, on); if (D < 0.01) continue;
+    const to: XY = [pos[i]![0] + (on[0] - from[0]) / D * MIN_LEG_M, pos[i]![1] + (on[1] - from[1]) / D * MIN_LEG_M]; if (closed(pos[i]!, to, b.heightM) || next && closed(to, next, Math.min(b.heightM, wps[i + 2]!.heightM))) continue;
+    const old = b.at; b.at = f.ll(to); pos[i + 1] = to; for (const c of caps) if (c.passId === b.passId && c.at.lat === old.lat && c.at.lon === old.lon && c.heightM === b.heightM) c.at = b.at; moved++;
+  }
+  return moved;
 }
 /** Slows legs whose climb or descent would exceed the planning rates (3 m/s up, 2 m/s down; published limits are 4 and 3). */
 function limitClimb(wps: Waypoint[], pos: XY[]): number[] {

@@ -588,6 +588,8 @@ const D: Record<string, Pair> = {
   'ckh-rth-height': ['נקבע ב-DJI Fly. בזמן חזרה הרחפן עולה לגובה הזה וטס בקו ישר, בלי העיקופים של התוכנית.', 'Set in DJI Fly. On return the aircraft climbs to this altitude and flies straight, without the detours of the plan.'],
   'ckh-cruise': ['הקובץ כולל מהירות לכל נקודה. הערך הכללי ב-Litchi אינו מיובא ממנו.', 'The file has a speed for each waypoint. The general value in Litchi is not imported from it.'],
   'ckh-verify-import': ['יש להשוות מספר נקודות, גבהים וזוויות אחרי הייבוא.', 'Compare the number of waypoints, heights and pitches after import.'],
+  // Release checks
+  'i-leg-spread': ['{count} עצירות צילום הוזזו מעט, כדי לשמור על {distance} מ׳ לפחות בין נקודות. זה המרחק המזערי ש-Litchi מקבל, בתוספת מרווח קטן.', '{count} photo stops were moved slightly to keep at least {distance} m between waypoints. This is the shortest leg that Litchi accepts, plus a small margin.'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

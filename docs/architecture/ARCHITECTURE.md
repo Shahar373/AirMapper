@@ -1,6 +1,6 @@
 # Recommended architecture
 
-**Status: implemented for Phase 2 in `app/`.** Rows marked Phase 3 or 4 are still proposals. Evidence for the browser rules: `../research/BROWSER_FEASIBILITY.md`.
+**Status: implemented in `app/` up to Phase 3 (v0.9).** The sections after "Changes in v0.9" are the Phase 1 proposal, kept for the reasons behind the decisions. Evidence for the browser rules: `../research/BROWSER_FEASIBILITY.md`.
 
 ## As built in v0.5
 
@@ -13,6 +13,26 @@
 | `app/scripts/` | Build, examples, ZIP, browser tests, screenshots, strategy study |
 
 Differences from the proposal: planning runs on the main thread, because a mission of 6,080 photos takes about 0.6-0.7 s to plan and analyse in Node; only the MapLibre worker uses a Blob. A basic coverage analysis (positions per cell and wall directions, flat ground, no occlusion) was added in Phase 2. Overlays are drawn on one canvas above the map, so they also work without a basemap.
+
+## Changes in v0.9
+
+| Part | Content |
+|---|---|
+| `core/terrain.ts`, `elevation.ts`, `follow.ts` | Grids that keep missing cells, ground and surface below any point, straight pieces inside a height band |
+| `core/pattern.ts`, `smart3d.ts` | Pitch cycles, gimbal speed and blur, evaluation per angle, evidence states, the strategy table |
+| `core/structures.ts`, `strokes.ts`, `visibility.ts` | Rings, facades and roofs; the shared vocabulary of the route generator; occlusion |
+| `core/returns.ts`, `calibration.ts`, `feasibility.ts` | Emergency return, flight records, three-state verdict |
+| `core/optimize.ts`, `sun.ts` | Limiting factors, splitting, sun position and shadows |
+| `io/raster.ts`, `io/online.ts` | GeoTIFF, online heights, tile services and their error messages |
+| `ui/worker.ts`, `background.ts` | Comparison, limits and splitting run in a worker that starts from a Blob, so the page stays usable |
+| `ui/view3d.ts` | Static 3D on a 2D canvas. Three.js and MapLibre terrain were not needed: this view also works without a graphics card and without a network |
+
+Decisions:
+
+- **One generator.** Every strategy becomes passes of lines or chains of camera poses. Barriers, corners, terrain and export are handled in one place for all of them.
+- **The export is predicted, not trusted.** The photos that Litchi would take are derived from the file and compared with the plan.
+- **Evidence is data.** `STRATEGIES` and the owner's field-test log decide what is shown as experimental. The document matrix is generated from the same table.
+- **Terrain grids are stored in the project** (at most 512 cells per side), so a mission stays checkable offline.
 
 ## Shape
 

@@ -4,24 +4,24 @@ Last updated: 2026-12-28
 
 | Item | State |
 |---|---|
-| Phase | 2 of 4, Core Application v0.5.0: **complete, waiting for review** |
+| Phase | 3 of 4, Advanced Mapping and Optimization v0.9.0: **complete, waiting for review** |
 | Branch | `development`. `main` holds only the foundation |
-| Package | `release/AirMapper-v0.5.0.zip` |
+| Package | `release/AirMapper-v0.9.0.zip`. v0.5 stays in `release/AirMapper-v0.5.0.zip` |
 | Aircraft tests | None |
 | Litchi import by the owner | Not done. Compatibility is based on documentation |
-| Next step | Shahar reviews with GPT. **Do not start Phase 3 before approval** |
+| Next step | Shahar reviews with GPT. **Do not start Phase 4 before approval** |
 
 ## Conclusions that drive the design
 
-1. Continuous alternating pitch can be encoded for Litchi but is EXPERIMENTAL on the Mavic Air 2. v0.5 models it and does not export it.
-2. Its battery benefit is a scenario-dependent hypothesis. The model gives a small effect when the photo interval limits speed and a larger one when it does not (`docs/research/STRATEGY_STUDY.md`).
-3. Waypoint actions need Straight Lines and stop the aircraft. In Curved Turns they are ignored.
-4. Oblique capture in v0.5 keeps one pitch per pass.
+1. Actions at waypoints need Straight Lines and stop the aircraft. In Curved Turns they are ignored. This decides how every strategy is executed.
+2. Alternating pitch in one pass can be written to the CSV and is EXPERIMENTAL. In the model it does **not** save energy, because the turning gimbal blurs the photo and limits speed to about 1.5 m/s (`docs/research/STRATEGY_STUDY.md`, section 5).
+3. Alternating the angle between lines, and adding only the oblique lines that a wall needs (adaptive hybrid), reach the same planning coverage with less energy and with documented Litchi functions.
+4. Overlap is evaluated per camera angle and at the smallest height above ground.
 5. Default capture: 12 MP JPEG, 3 s planning interval.
-6. Path Mode, Heading Mode and camera settings are not in the CSV. The export dialog lists them.
-7. The AirMapper project file is the master copy; Litchi Hub exports lose data.
-8. `file://` works with classic scripts and a Blob worker.
-9. Basemap: OpenFreeMap. Planning works without it.
+6. Path Mode, Heading Mode, camera and return settings are not in the CSV. The export window lists them.
+7. The AirMapper project file is the master copy.
+8. Terrain is used without converting vertical datums. A coarse model never proves clearance.
+9. No additional free high-resolution imagery source for Israel with a clear licence was confirmed.
 10. Default height limit is 50 m, from a secondary source on Israeli rules.
 
 ## Evidence collected
@@ -29,57 +29,57 @@ Last updated: 2026-12-28
 | Check | Result |
 |---|---|
 | Phase 1 reference models and CSV fixtures | 36 of 36 pass |
-| Engine, file format and translation tests | 84 of 84 pass |
-| Browser tests of the extracted ZIP through `file://` | 26 of 26 pass on Linux: Chromium 159 (development) and 153 (GitHub Actions) |
-| Chrome and Edge on Windows | 26 of 26 pass in each: Chrome 159 and Edge 159 on the GitHub Actions `windows-latest` machine, commit ed4b0f7. **Not tested on the owner's computer** |
-| Large mission | 6,080 photos planned and analysed in about 0.5-0.7 s (Node). With 5,505 photos, a frame while panning takes 76 ms in development and 136-315 ms on GitHub machines without a graphics card, 16-40 ms more than an empty map |
+| Engine, file format, translation, raster and random-mission tests | 166 of 166 pass |
+| Browser tests of the extracted ZIP through `file://` | 41 of 41 pass on Linux, Chromium 159 |
+| Chrome and Edge on Windows (GitHub Actions) | 41 of 41 pass in each at commit 3c7334b. **Not tested on the owner's computer** |
+| Performance | All limits met on a machine without a graphics card: `docs/PERFORMANCE.md` |
+| Online services from `file://` | Mapterhorn heights, EOX XYZ and WMTS, one public WMS work |
 | CSV import into Litchi | **Not tested** |
+
+## Findings of the v0.5 review
+
+F-01 to F-05 are corrected, with regression tests: `docs/REVIEW_PHASE2_FINDINGS.md`.
 
 ## Unverified assumptions
 
-- Sensor 6.4 x 4.8 mm and focal length 4.44 mm (derived).
-- Practical 3 s interval; trigger latency; 0.3 s gimbal settling.
-- Power curve, assumed efficiencies and the 0.95-1.45 uncertainty range.
+- Sensor 6.4 x 4.8 mm, focal length 4.44 mm, readout 0.027 s (derived or from comparable data).
+- Practical 3 s interval, 0.3 s trigger delay, 0.3 s gimbal settling, 60 degrees per second gimbal rate.
+- Power curve, assumed efficiencies, the 0.95-1.45 range and the spread used for calibration.
 - CSV columns come from third-party documentation. The meaning of `-1` for intervals on the owner's version is not confirmed.
-- MSDK exclusion of this aircraft from onboard missions was read in search excerpts, not saved verbatim.
+- The interval restarts at every waypoint. All experimental strategies depend on it.
+- The curve that Litchi flies is not documented. The corner triangle plus 1.5 m is checked.
 - Israeli flight rules come from a secondary summary.
-- Licence of the Petah Tikva layers is not stated by the source.
 
-## Known limitations of v0.5
-
-- No terrain following. An unknown ground height is treated as flat ground at takeoff level, with a warning.
-- Coverage assumes flat ground and no occlusion; wall coverage is an upper bound.
-- The energy model is not calibrated. The range is nominal to nominal x 1.45.
-- A return to home flies straight and ignores No Fly areas and obstacles.
-- Planning runs on the main thread, so a very large mission can pause the page for about a second.
-- The free satellite layer is from 2016 at 10 m resolution.
+Limitations: `docs/KNOWN_LIMITATIONS.md`.
 
 ## Waiting for the owner
 
-1. Review decision for Phase 2.
+1. Review decision for Phase 3.
 2. The Windows checklist in `README_HE.html` on the real computer.
 3. Import of one exported CSV into Litchi, without flying.
-4. A legal test site, then T01-T03, then T09 for battery calibration.
+4. A legal test site, then T01-T03, then T09, then T04-T06, T10 last.
 5. One original JPEG from the aircraft. Do not commit it: it contains GPS data.
-6. Permission from the Petah Tikva municipality, only if its layers are wanted.
 
-## Recommended Phase 3 order
+## Recommended Phase 4 order
 
-1. Terrain: local GeoTIFF or online heights, clearance and terrain following.
-2. Buildings with height, facade and orbit missions, occlusion in coverage.
-3. Smart Oblique with pitch changes in turns; alternating pitch only if T04-T06 pass.
-4. Splitting a large site into several one-battery missions.
+1. Owner's Windows check and CSV import. No aircraft needed.
+2. T01-T03 and T08: documented functions, trigger positions, curved turns.
+3. T09 and at least three logged flights: battery calibration.
+4. T04-T06: decide with data whether alternating pitch stays, changes or is removed.
+5. T10 with WebODM: adaptive hybrid against a double grid on the same site.
+6. Correct the capability table and defaults, then release v1.0.
 
 ## Where things are
 
 | Path | Content |
 |---|---|
-| `docs/RESEARCH_SUMMARY_HE.md` | Hebrew summary |
-| `docs/research/` | Research documents; start with `CAPABILITY_MATRIX.md` |
+| `docs/guides/` | Advanced mapping, terrain and GIS, battery, Litchi export, migration |
+| `docs/FEATURE_MATRIX.md`, `docs/SMART3D_CAPABILITY_MATRIX.md` | What exists and how well it is supported |
+| `docs/TEST_RESULTS.md`, `docs/PERFORMANCE.md`, `docs/KNOWN_LIMITATIONS.md` | Evidence and limits |
+| `docs/research/`, `docs/RESEARCH_SUMMARY_HE.md` | Research documents, Hebrew summary |
 | `docs/architecture/` | Architecture and mission model |
-| `app/` | Application source, tests and scripts |
-| `release/` | ZIP for the owner |
-| `docs/screenshots/` | Pictures of the running application |
 | `docs/field-tests/FIELD_TEST_PLAN.md` | T01-T10 |
-| `prototypes/` | Research prototypes, not production code |
-| `fixtures/litchi/` | Field-test CSV generator and templates |
+| `app/` | Application source, tests and scripts |
+| `app/static/README_HE.html`, `GUIDE_HE.html` | Hebrew user guides, included in the ZIP |
+| `release/` | ZIPs for the owner |
+| `prototypes/`, `fixtures/litchi/` | Research prototypes, field-test CSV generator |

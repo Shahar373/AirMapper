@@ -2,15 +2,17 @@
 
 A free, local, browser-based photogrammetry mission planner for the DJI Mavic Air 2, flown with Litchi for DJI Drones on Android.
 
-**Status: Phase 2 of 4, version 0.5.0, waiting for review.** No aircraft test has been done. Compatibility with Litchi is based on documentation, and battery estimates are not calibrated.
+**Status: Phase 3 of 4, version 0.9.0, waiting for review.** No aircraft test has been done. Compatibility with Litchi is based on documentation, and battery estimates are not calibrated.
 
 ## Use it
 
-1. Download [`release/AirMapper-v0.5.0.zip`](release/AirMapper-v0.5.0.zip) and extract it.
+1. Download [`release/AirMapper-v0.9.0.zip`](release/AirMapper-v0.9.0.zip) and extract it.
 2. Double-click `index.html` in current Chrome or Edge.
-3. Read `README_HE.html` in the same folder (Hebrew guide).
+3. Read `README_HE.html` in the same folder (Hebrew quick start), then `GUIDE_HE.html` (advanced guide).
 
-![Main map](docs/screenshots/01-main-map.png)
+![A building mission in the 3D view](docs/screenshots/16-3d-building.png)
+
+The previous version stays available: [`AirMapper-v0.5.0.zip`](release/AirMapper-v0.5.0.zip).
 
 More pictures: [`docs/screenshots`](docs/screenshots).
 
@@ -22,6 +24,10 @@ More pictures: [`docs/screenshots`](docs/screenshots).
 | [Architecture](docs/architecture/ARCHITECTURE.md) | Modules and decisions |
 | [Field-test plan](docs/field-tests/FIELD_TEST_PLAN.md) | T01-T10 |
 | [Roadmap](ROADMAP.md), [Changelog](CHANGELOG.md), [Development rules](CLAUDE.md) | |
+
+## Guides
+
+[Advanced mapping](docs/guides/ADVANCED_MAPPING.md) · [Terrain and GIS](docs/guides/TERRAIN_AND_GIS.md) · [Battery calibration](docs/guides/BATTERY_CALIBRATION.md) · [Litchi export](docs/guides/LITCHI_EXPORT.md) · [Migration from v0.5](docs/guides/MIGRATION.md) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Smart 3D capability matrix](docs/SMART3D_CAPABILITY_MATRIX.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Test results](docs/TEST_RESULTS.md) · [Performance](docs/PERFORMANCE.md) · [Review findings](docs/REVIEW_PHASE2_FINDINGS.md)
 
 ## Research documents
 

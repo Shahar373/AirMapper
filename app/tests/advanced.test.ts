@@ -8,13 +8,8 @@ import { limiting, split } from '../src/core/optimize.ts'; import { maxGap, pars
 import { generate, projectFrame } from '../src/core/planner.ts'; import { evaluatePass, evidenceFor } from '../src/core/smart3d.ts';
 import { facadeGeometry, facadeLevels, standoff } from '../src/core/structures.ts'; import { encodeGrid, sample } from '../src/core/terrain.ts';
 import { hidden, prisms, wallsOf } from '../src/core/visibility.ts'; import { compileLitchi } from '../src/litchi/export.ts'; import { parseProject, serialize } from '../src/io/project.ts';
-import type { Area, HeightValue, Project, Settings, TerrainLayer, XY } from '../src/core/types.ts'; import { area, codes, F, near, plan, project, rect } from './helpers.ts';
+import type { Area, HeightValue, Project, Settings, TerrainLayer, XY } from '../src/core/types.ts'; import { area, codes, F, near, plan, project, rect, terrain } from './helpers.ts';
 
-/** Terrain from a formula. 5 m cells, 1 km across. */
-export function terrain(z: (x: number, y: number) => number, o: Partial<TerrainLayer> = {}): TerrainLayer {
-  const n = 201, a = F.ll([-500, -500]), b = F.ll([500, 500]), dLat = (b.lat - a.lat) / (n - 1), dLon = (b.lon - a.lon) / (n - 1), v = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, y] = F.xy({ lat: a.lat + j * dLat, lon: a.lon + i * dLon }); v[j * n + i] = z(x, y); }
-  return { id: 't' + Math.random(), name: 'test', role: 'ground', kind: 'DTM', reference: 'orthometric', datum: 'test', uncertaintyM: 0.5, source: 'test', date: '', crs: 'EPSG:4326', nativeResM: 5, resampleErrorM: 0, lat0: a.lat, lon0: a.lon, dLat, dLon, width: n, height: n, ...encodeGrid(v), ...o };
-}
 const tall = (h: number | null): HeightValue => ({ valueM: h, reference: 'agl', datum: null, source: 'test', uncertaintyM: 0 });
 const building = (r: XY[], h: number | null = 10, o: Partial<Area> = {}): Area => ({ ...area('building', r, [], 'B' as never), obstacleHeight: tall(h), ...o });
 const terr = (s: Partial<Settings>, z: (x: number, y: number) => number, areas?: Area[], o: Partial<TerrainLayer> = {}): Project => ({ ...project(s, areas), terrain: [terrain(z, o)] });

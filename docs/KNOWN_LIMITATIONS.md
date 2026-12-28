@@ -19,6 +19,8 @@
 - The search for line direction, region order and oblique lines is heuristic. It does not prove the best plan.
 - The geometry index compares plans of one site and does not predict WebODM quality.
 
+- Extreme settings, such as 90% overlap at 20 m, can give thousands of waypoints and pause the page for several seconds.
+
 ## Product limits
 
 - One aircraft, one battery, Litchi on Android.

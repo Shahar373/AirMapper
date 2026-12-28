@@ -1,5 +1,7 @@
 # Maps, terrain and buildings for Israel
 
+**v0.9:** Mapterhorn heights, EOX XYZ and WMTS and a public WMS were tested in the finished application from `file://`. See `../guides/TERRAIN_AND_GIS.md` for use and for the state of high-resolution imagery of Israel.
+
 Tests were made on 2026-12-28. "Browser" means loaded from the `file://` prototype in Chromium. "Probe" means a command-line request with origin `null` that returned data and an accepting CORS header. **Technical access is not a licence.** Update frequency is listed only where a source stated it; otherwise it is unknown.
 
 ## Base maps and imagery

@@ -1,3 +1,4 @@
+import { encodeGrid } from '../src/core/terrain.ts'; import type { TerrainLayer } from '../src/core/types.ts';
 import assert from 'node:assert/strict';
 import type { Area, AreaKind, LL, Project, Settings, XY } from '../src/core/types.ts';
 import { newArea, newProject } from '../src/core/defaults.ts';
@@ -14,3 +15,8 @@ export function project(settings: Partial<Settings> = {}, areas: Area[] = [area(
 }
 export function plan(p: Project) { const g = generate(p); assert.ok(g.mission, JSON.stringify(g.issues)); const q = { ...p, mission: g.mission }; return { p: q, m: g.mission!, a: analyse(q, g.issues), issues: g.issues }; }
 export const codes = (a: { issues: { code: string }[] }) => a.issues.map(i => i.code);
+/** Terrain from a formula. 5 m cells, 1 km across. */
+export function terrain(z: (x: number, y: number) => number, o: Partial<TerrainLayer> = {}): TerrainLayer {
+  const n = 201, a = F.ll([-500, -500]), b = F.ll([500, 500]), dLat = (b.lat - a.lat) / (n - 1), dLon = (b.lon - a.lon) / (n - 1), v = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, y] = F.xy({ lat: a.lat + j * dLat, lon: a.lon + i * dLon }); v[j * n + i] = z(x, y); }
+  return { id: 't' + Math.random(), name: 'test', role: 'ground', kind: 'DTM', reference: 'orthometric', datum: 'test', uncertaintyM: 0.5, source: 'test', date: '', crs: 'EPSG:4326', nativeResM: 5, resampleErrorM: 0, lat0: a.lat, lon0: a.lon, dLat, dLon, width: n, height: n, ...encodeGrid(v), ...o };
+}

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.0: Phase 3, Advanced Mapping and Optimization
+
+### Corrected after the review of v0.5
+- F-01: no take-off point means an unknown battery verdict, never a green one.
+- F-02: height limits are checked against the ground below every waypoint and leg.
+- F-03: the whole swept area of a curved turn is checked, with a horizontal uncertainty.
+- F-04: the planned way back and an emergency return are separate.
+- F-05: several calibration flights; one flight never lowers the safety margin.
+
+### Added
+- Terrain: GeoTIFF import, free online heights, six altitude modes, checks between waypoints, elevation profile.
+- Smart 3D: alternating lines, alternating, triple and custom pitch, stop with several angles, selective oblique, adaptive hybrid. Overlap is evaluated per camera angle.
+- Structures: circular, multi-level and polygon orbits, facades, roof, whole structure. Corridors with a centreline and variable width.
+- Settings per region and building, flight order, transit optimisation.
+- Static 3D view, ten analysis layers, sun and shadow.
+- Local orthophotos, XYZ, WMS and WMTS layers with a connection test.
+- What limits the mission, comparison table, splitting into flights.
+- Evidence state per strategy and a log for field tests T01-T10.
+- Project format 2. v0.5 projects open; v0.5 cannot open the new files.
+- Advanced Hebrew guide, English guides, six new examples, performance measurements.
+
+### Fixed during testing of v0.9
+- Legs shorter than Litchi accepts, found with random missions.
+- An extra photo at the end of an orbit that a barrier interrupts.
+
+### Result of the strategy study
+- In the model, alternating pitch in one pass does not save energy, because the blur from the turning gimbal limits speed. See section 5 of `docs/research/STRATEGY_STUDY.md`.
+
 ## 0.5.0: Phase 2, Core Application
 
 - Application that runs from `index.html` through `file://`, in Hebrew and English, dark and light.

@@ -1,5 +1,7 @@
 # Capability matrix
 
+This is the matrix of the aircraft and Litchi. The matrix per AirMapper strategy is in [`../SMART3D_CAPABILITY_MATRIX.md`](../SMART3D_CAPABILITY_MATRIX.md).
+
 Exact configuration: Mavic Air 2, RC-N1, Android, Litchi for DJI Drones.
 
 | Class | Meaning |
