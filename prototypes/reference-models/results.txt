@@ -1,0 +1,91 @@
+Camera { focalMm: '4.438', fPx: '2773.501' } hfov 71.59 vfov 56.81 dfov 84.06
+h=30 GSD=1.08cm foot=43.3x32.4 spacing80/70=6.49/12.98 v@2s=3.24 v@3s=2.16 v@5s=1.30
+h=40 GSD=1.44cm foot=57.7x43.3 spacing80/70=8.65/17.31 v@2s=4.33 v@3s=2.88 v@5s=1.73
+h=50 GSD=1.80cm foot=72.1x54.1 spacing80/70=10.82/21.63 v@2s=5.41 v@3s=3.61 v@5s=2.16
+h=80 GSD=2.88cm foot=115.4x86.5 spacing80/70=17.31/34.61 v@2s=8.65 v@3s=5.77 v@5s=3.46
+h=120 GSD=4.33cm foot=173.1x129.8 spacing80/70=25.96/51.92 v@2s=12.98 v@3s=8.65 v@5s=5.19
+pitch -90: centre GSD cross 1.80 along 1.80 cm [[-36.1,27],[36.1,27],[36.1,-27],[-36.1,-27]]
+pitch -75: centre GSD cross 1.87 along 1.93 cm [[-43.7,47.3],[43.7,47.3],[32.6,-11.9],[-32.6,-11.9]]
+pitch -60: centre GSD cross 2.08 along 2.40 cm [[-60.5,81.3],[60.5,81.3],[31.7,1.4],[-31.7,1.4]]
+pitch -50: centre GSD cross 2.35 along 3.07 cm [[-86.2,126.3],[86.2,126.3],[32.4,10.3],[-32.4,10.3]]
+pitch -45: centre GSD cross 2.55 along 3.61 cm [[-111,167.8],[111,167.8],[33.1,14.9],[-33.1,14.9]]
+Energy prior {
+  hover: '73.49',
+  v0: '4.66',
+  induced: '19.70',
+  profile: '53.79',
+  parasite: '0.01820',
+  range: '18500'
+}
+P(v) 0:73.5 2:72.8 3:72.2 5:71.3 8:74.8 10:82.1 12:94.4 15:123.8 budget Wh 28.29 hover-min at budget 23.1
+slew 15 deg/s: readout 27ms 19.6 px; 1/1000 s 0.73 px
+slew 20 deg/s: readout 27ms 26.1 px; 1/1000 s 0.97 px
+slew 30 deg/s: readout 27ms 39.2 px; 1/1000 s 1.45 px
+delta 30 period 3 latency<=0.5: hold 0.53 slew 2.17 rate 13.8 feasible true
+delta 45 period 3 latency<=0.5: hold 0.53 slew 2.17 rate 20.7 feasible true
+delta 45 period 3 latency<=1: hold 1.03 slew 1.67 rate 26.9 feasible true
+delta 45 period 3 latency<=1.5: hold 1.53 slew 1.17 rate 38.4 feasible true
+delta 30 period 2 latency<=0.5: hold 0.53 slew 1.17 rate 25.6 feasible true
+delta 45 period 2 latency<=1: hold 1.03 slew 0.67 rate 67.0 feasible false
+delta 45 period 5 latency<=1.5: hold 1.53 slew 3.17 rate 14.2 feasible true
+BASE {"a":100,"b":100,"h":50,"front":0.8,"side":0.7,"interval":3,"exposureS":0.001,"transit":50,"cap":8,"stopSettle":1.5,"turnS":3}
+
+ {}
+┌─────────┬──────────────────────────────────────────────────┬────────┬─────────┬──────┬──────┬──────┬────────┬───────────┬───────┐
+│ (index) │ name                                             │ photos │ centres │ dist │ min  │ wh   │ whHigh │ speed     │ fits  │
+├─────────┼──────────────────────────────────────────────────┼────────┼─────────┼──────┼──────┼──────┼────────┼───────────┼───────┤
+│ 0       │ '8 Nadir grid (baseline)'                        │ 60     │ 60      │ 800  │ 4.8  │ 5.9  │ 8.5    │ '3.6'     │ true  │
+│ 1       │ '9 Double grid, both nadir (baseline)'           │ 120    │ 120     │ 1500 │ 8.3  │ 10.1 │ 14.6   │ '3.6/3.6' │ true  │
+│ 2       │ '9b Double grid, both oblique'                   │ 224    │ 224     │ 2800 │ 14.5 │ 17.5 │ 25.4   │ '3.6/3.6' │ true  │
+│ 3       │ '1 Continuous alternating pitch, one grid'       │ 224    │ 224     │ 1450 │ 14.1 │ 17.3 │ 25.1   │ '1.8'     │ true  │
+│ 4       │ '1b Same photos flown as two fixed-pitch passes' │ 224    │ 224     │ 2800 │ 14.5 │ 17.5 │ 25.4   │ '3.6/3.6' │ true  │
+│ 5       │ '2 Continuous triple pitch, one grid'            │ 336    │ 336     │ 1450 │ 20.4 │ 25   │ 36.2   │ '1.2'     │ false │
+│ 6       │ '3 Alternating line pitch, double grid'          │ 224    │ 224     │ 2800 │ 14.5 │ 17.5 │ 25.4   │ '3.6/3.6' │ true  │
+│ 7       │ '4 Stop-and-capture, 3 angles'                   │ 180    │ 60      │ 700  │ 13.5 │ 16.4 │ 23.8   │ 'stop'    │ true  │
+│ 8       │ '6 Nadir grid + sparse cross obliques'           │ 130    │ 130     │ 1700 │ 9.1  │ 11.1 │ 16.1   │ '3.6/3.6' │ true  │
+└─────────┴──────────────────────────────────────────────────┴────────┴─────────┴──────┴──────┴──────┴────────┴───────────┴───────┘
+
+ {"interval":2}
+┌─────────┬──────────────────────────────────────────────────┬────────┬─────────┬──────┬──────┬──────┬────────┬───────────┬──────┐
+│ (index) │ name                                             │ photos │ centres │ dist │ min  │ wh   │ whHigh │ speed     │ fits │
+├─────────┼──────────────────────────────────────────────────┼────────┼─────────┼──────┼──────┼──────┼────────┼───────────┼──────┤
+│ 0       │ '8 Nadir grid (baseline)'                        │ 60     │ 60      │ 800  │ 3.7  │ 4.6  │ 6.7    │ '5.4'     │ true │
+│ 1       │ '9 Double grid, both nadir (baseline)'           │ 120    │ 120     │ 1500 │ 6.2  │ 7.5  │ 10.9   │ '5.4/5.4' │ true │
+│ 2       │ '9b Double grid, both oblique'                   │ 224    │ 224     │ 2800 │ 10.4 │ 12.5 │ 18.2   │ '5.4/5.4' │ true │
+│ 3       │ '1 Continuous alternating pitch, one grid'       │ 224    │ 224     │ 1450 │ 10   │ 12.2 │ 17.6   │ '2.7'     │ true │
+│ 4       │ '1b Same photos flown as two fixed-pitch passes' │ 224    │ 224     │ 2800 │ 10.4 │ 12.5 │ 18.2   │ '5.4/5.4' │ true │
+│ 5       │ '2 Continuous triple pitch, one grid'            │ 336    │ 336     │ 1450 │ 14.1 │ 17.3 │ 25.1   │ '1.8'     │ true │
+│ 6       │ '3 Alternating line pitch, double grid'          │ 224    │ 224     │ 2800 │ 10.4 │ 12.5 │ 18.2   │ '5.4/5.4' │ true │
+│ 7       │ '4 Stop-and-capture, 3 angles'                   │ 180    │ 60      │ 700  │ 11.5 │ 14   │ 20.3   │ 'stop'    │ true │
+│ 8       │ '6 Nadir grid + sparse cross obliques'           │ 130    │ 130     │ 1700 │ 6.7  │ 8.2  │ 11.9   │ '5.4/5.4' │ true │
+└─────────┴──────────────────────────────────────────────────┴────────┴─────────┴──────┴──────┴──────┴────────┴───────────┴──────┘
+
+ {"h":40}
+┌─────────┬──────────────────────────────────────────────────┬────────┬─────────┬──────┬──────┬──────┬────────┬───────────┬───────┐
+│ (index) │ name                                             │ photos │ centres │ dist │ min  │ wh   │ whHigh │ speed     │ fits  │
+├─────────┼──────────────────────────────────────────────────┼────────┼─────────┼──────┼──────┼──────┼────────┼───────────┼───────┤
+│ 0       │ '8 Nadir grid (baseline)'                        │ 84     │ 84      │ 900  │ 6.1  │ 7.4  │ 10.8   │ '2.9'     │ true  │
+│ 1       │ '9 Double grid, both nadir (baseline)'           │ 168    │ 168     │ 1700 │ 11   │ 13.4 │ 19.4   │ '2.9/2.9' │ true  │
+│ 2       │ '9b Double grid, both oblique'                   │ 340    │ 340     │ 3180 │ 19.9 │ 24   │ 34.9   │ '2.9/2.9' │ false │
+│ 3       │ '1 Continuous alternating pitch, one grid'       │ 340    │ 340     │ 1640 │ 19.4 │ 23.7 │ 34.4   │ '1.4'     │ false │
+│ 4       │ '1b Same photos flown as two fixed-pitch passes' │ 340    │ 340     │ 3180 │ 19.9 │ 24   │ 34.9   │ '2.9/2.9' │ false │
+│ 5       │ '2 Continuous triple pitch, one grid'            │ 510    │ 510     │ 1640 │ 28.3 │ 34.7 │ 50.3   │ '1'       │ false │
+│ 6       │ '3 Alternating line pitch, double grid'          │ 340    │ 340     │ 3180 │ 19.9 │ 24   │ 34.9   │ '2.9/2.9' │ false │
+│ 7       │ '4 Stop-and-capture, 3 angles'                   │ 252    │ 84      │ 800  │ 17.6 │ 21.4 │ 31.1   │ 'stop'    │ false │
+│ 8       │ '6 Nadir grid + sparse cross obliques'           │ 186    │ 186     │ 1880 │ 12   │ 14.6 │ 21.1   │ '2.9/2.9' │ true  │
+└─────────┴──────────────────────────────────────────────────┴────────┴─────────┴──────┴──────┴──────┴────────┴───────────┴───────┘
+
+ {"a":200,"b":150,"front":0.75}
+┌─────────┬──────────────────────────────────────────────────┬────────┬─────────┬──────┬──────┬──────┬────────┬───────────┬───────┐
+│ (index) │ name                                             │ photos │ centres │ dist │ min  │ wh   │ whHigh │ speed     │ fits  │
+├─────────┼──────────────────────────────────────────────────┼────────┼─────────┼──────┼──────┼──────┼────────┼───────────┼───────┤
+│ 0       │ '8 Nadir grid (baseline)'                        │ 120    │ 120     │ 1850 │ 8.1  │ 9.8  │ 14.3   │ '4.5'     │ true  │
+│ 1       │ '9 Double grid, both nadir (baseline)'           │ 240    │ 240     │ 3600 │ 14.9 │ 18   │ 26     │ '4.5/4.5' │ true  │
+│ 2       │ '9b Double grid, both oblique'                   │ 418    │ 418     │ 6000 │ 24.1 │ 28.9 │ 41.9   │ '4.5/4.5' │ false │
+│ 3       │ '1 Continuous alternating pitch, one grid'       │ 418    │ 418     │ 3050 │ 23.6 │ 28.7 │ 41.7   │ '2.3'     │ false │
+│ 4       │ '1b Same photos flown as two fixed-pitch passes' │ 418    │ 418     │ 6000 │ 24.1 │ 28.9 │ 41.9   │ '4.5/4.5' │ false │
+│ 5       │ '2 Continuous triple pitch, one grid'            │ 627    │ 627     │ 3050 │ 34.5 │ 42.2 │ 61.2   │ '1.5'     │ false │
+│ 6       │ '3 Alternating line pitch, double grid'          │ 418    │ 418     │ 6000 │ 24.1 │ 28.9 │ 41.9   │ '4.5/4.5' │ false │
+│ 7       │ '4 Stop-and-capture, 3 angles'                   │ 360    │ 120     │ 1700 │ 26.7 │ 32.5 │ 47.1   │ 'stop'    │ false │
+│ 8       │ '6 Nadir grid + sparse cross obliques'           │ 234    │ 234     │ 3550 │ 14.7 │ 17.6 │ 25.6   │ '4.5/4.5' │ true  │
+└─────────┴──────────────────────────────────────────────────┴────────┴─────────┴──────┴──────┴──────┴────────┴───────────┴───────┘

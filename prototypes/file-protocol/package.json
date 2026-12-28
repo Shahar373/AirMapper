@@ -1,0 +1,5 @@
+{ "name": "airmapper-file-protocol-prototype", "private": true, "version": "0.0.1", "type": "module",
+  "description": "Phase 1 file:// feasibility prototype. NOT production code.",
+  "scripts": { "build": "node build.mjs", "test": "node run-browser-test.mjs" },
+  "dependencies": { "geotiff": "3.0.5", "leaflet": "1.9.4", "maplibre-gl": "6.23.1", "polygon-clipping": "0.15.7", "proj4": "2.23.1", "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.28.2" } }

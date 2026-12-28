@@ -1,0 +1,266 @@
+{
+ "browser": "159.0.8154.112",
+ "date": "2026-12-28",
+ "firstLoad": [
+  {
+   "name": "Environment",
+   "status": "info",
+   "detail": "file: origin=null isSecureContext=true Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36"
+  },
+  {
+   "name": "Classic script (IIFE bundle)",
+   "status": "pass",
+   "detail": "this script is running"
+  },
+  {
+   "name": "<script type=\"module\" src> from disk",
+   "status": "fail",
+   "detail": "did not run"
+  },
+  {
+   "name": "fetch() of a sibling file",
+   "status": "fail",
+   "detail": "Failed to fetch"
+  },
+  {
+   "name": "Worker from a sibling file",
+   "status": "fail",
+   "detail": "Failed to construct 'Worker': Script at 'file:///home/user/AirMapper/prototypes/file-protocol/dist/file-worker.js' cannot be accessed from origin 'null'."
+  },
+  {
+   "name": "localStorage",
+   "status": "pass",
+   "detail": "value from previous load: 0"
+  },
+  {
+   "name": "IndexedDB",
+   "status": "pass",
+   "detail": "value from previous load: 0"
+  },
+  {
+   "name": "File System Access API",
+   "status": "pass",
+   "detail": "showSaveFilePicker=true (presence only; needs a user gesture)"
+  },
+  {
+   "name": "Restricted APIs present",
+   "status": "info",
+   "detail": "serviceWorker=true caches=true crypto.subtle=true randomUUID=true OPFS=true"
+  },
+  {
+   "name": "Blob worker + clipping: 600-vertex concave area minus 40 zones",
+   "status": "pass",
+   "detail": "{\"ms\":14,\"polygons\":1}"
+  },
+  {
+   "name": "Proj4: EPSG:2039 and EPSG:32636",
+   "status": "pass",
+   "detail": "35E 32N -> ITM 200137.81,656336.67; UTM36N 688927.64,3542183.49; round trip error 8.3e-10 deg"
+  },
+  {
+   "name": "Three.js WebGL",
+   "status": "pass",
+   "detail": "2000 instanced markers, first frame 21 ms, WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  {
+   "name": "MapLibre offline (inline style, GeoJSON)",
+   "status": "pass",
+   "detail": "265 ms to idle; features rendered 2; errors 0"
+  },
+  {
+   "name": "Leaflet offline",
+   "status": "pass",
+   "detail": "5 vector paths"
+  }
+ ],
+ "secondLoad": [
+  {
+   "name": "Environment",
+   "status": "info",
+   "detail": "file: origin=null isSecureContext=true Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36"
+  },
+  {
+   "name": "Classic script (IIFE bundle)",
+   "status": "pass",
+   "detail": "this script is running"
+  },
+  {
+   "name": "<script type=\"module\" src> from disk",
+   "status": "fail",
+   "detail": "did not run"
+  },
+  {
+   "name": "fetch() of a sibling file",
+   "status": "fail",
+   "detail": "Failed to fetch"
+  },
+  {
+   "name": "Worker from a sibling file",
+   "status": "fail",
+   "detail": "Failed to construct 'Worker': Script at 'file:///home/user/AirMapper/prototypes/file-protocol/dist/file-worker.js' cannot be accessed from origin 'null'."
+  },
+  {
+   "name": "localStorage",
+   "status": "pass",
+   "detail": "value from previous load: 1"
+  },
+  {
+   "name": "IndexedDB",
+   "status": "pass",
+   "detail": "value from previous load: 1"
+  },
+  {
+   "name": "File System Access API",
+   "status": "pass",
+   "detail": "showSaveFilePicker=true (presence only; needs a user gesture)"
+  },
+  {
+   "name": "Restricted APIs present",
+   "status": "info",
+   "detail": "serviceWorker=true caches=true crypto.subtle=true randomUUID=true OPFS=true"
+  },
+  {
+   "name": "Blob worker + clipping: 600-vertex concave area minus 40 zones",
+   "status": "pass",
+   "detail": "{\"ms\":16,\"polygons\":1}"
+  },
+  {
+   "name": "Proj4: EPSG:2039 and EPSG:32636",
+   "status": "pass",
+   "detail": "35E 32N -> ITM 200137.81,656336.67; UTM36N 688927.64,3542183.49; round trip error 8.3e-10 deg"
+  },
+  {
+   "name": "Three.js WebGL",
+   "status": "pass",
+   "detail": "2000 instanced markers, first frame 17 ms, WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  {
+   "name": "MapLibre offline (inline style, GeoJSON)",
+   "status": "pass",
+   "detail": "255 ms to idle; features rendered 2; errors 0"
+  },
+  {
+   "name": "Leaflet offline",
+   "status": "pass",
+   "detail": "5 vector paths"
+  },
+  {
+   "name": "Elevation tiles readable via canvas (Terrarium)",
+   "status": "pass",
+   "detail": "elevation range -7.0..93.0 m"
+  },
+  {
+   "name": "OSM standard tile (tile.openstreetmap.org)",
+   "status": "info",
+   "detail": "HTTP 200, 6725 bytes. HTTP 200 is not success here: look at the picture (results/osm-tile.png)"
+  },
+  {
+   "name": "Municipal buildings query (GeoJSON)",
+   "status": "pass",
+   "detail": "50 buildings, first height 28 m"
+  },
+  {
+   "name": "Overpass API",
+   "status": "fail",
+   "detail": "Failed to fetch"
+  },
+  {
+   "name": "COG on a host without CORS (Copernicus S3)",
+   "status": "fail",
+   "detail": "Failed to fetch"
+  },
+  {
+   "name": "MapLibre + OpenFreeMap vector tiles",
+   "status": "pass",
+   "detail": "1342 ms to idle; features rendered 2935; errors 0"
+  }
+ ],
+ "offlineLoad": [
+  {
+   "name": "Environment",
+   "status": "info",
+   "detail": "file: origin=null isSecureContext=true Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36"
+  },
+  {
+   "name": "Classic script (IIFE bundle)",
+   "status": "pass",
+   "detail": "this script is running"
+  },
+  {
+   "name": "<script type=\"module\" src> from disk",
+   "status": "fail",
+   "detail": "did not run"
+  },
+  {
+   "name": "fetch() of a sibling file",
+   "status": "fail",
+   "detail": "Failed to fetch"
+  },
+  {
+   "name": "Worker from a sibling file",
+   "status": "fail",
+   "detail": "Failed to construct 'Worker': Script at 'file:///home/user/AirMapper/prototypes/file-protocol/dist/file-worker.js' cannot be accessed from origin 'null'."
+  },
+  {
+   "name": "localStorage",
+   "status": "pass",
+   "detail": "value from previous load: 2"
+  },
+  {
+   "name": "IndexedDB",
+   "status": "pass",
+   "detail": "value from previous load: 2"
+  },
+  {
+   "name": "File System Access API",
+   "status": "pass",
+   "detail": "showSaveFilePicker=true (presence only; needs a user gesture)"
+  },
+  {
+   "name": "Restricted APIs present",
+   "status": "info",
+   "detail": "serviceWorker=true caches=true crypto.subtle=true randomUUID=true OPFS=true"
+  },
+  {
+   "name": "Blob worker + clipping: 600-vertex concave area minus 40 zones",
+   "status": "pass",
+   "detail": "{\"ms\":13,\"polygons\":1}"
+  },
+  {
+   "name": "Proj4: EPSG:2039 and EPSG:32636",
+   "status": "pass",
+   "detail": "35E 32N -> ITM 200137.81,656336.67; UTM36N 688927.64,3542183.49; round trip error 8.3e-10 deg"
+  },
+  {
+   "name": "Three.js WebGL",
+   "status": "pass",
+   "detail": "2000 instanced markers, first frame 14 ms, WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  {
+   "name": "MapLibre offline (inline style, GeoJSON)",
+   "status": "pass",
+   "detail": "248 ms to idle; features rendered 2; errors 0"
+  },
+  {
+   "name": "Leaflet offline",
+   "status": "pass",
+   "detail": "5 vector paths"
+  }
+ ],
+ "extra": {
+  "download": "airmapper-test.csv \"﻿name,value\\nשלום,1\\n\"",
+  "geotiff": {
+   "name": "Import local GeoTIFF",
+   "status": "pass",
+   "detail": "probe_glo30: 3600 x 3600, window min 0.0 max 240.8, 261 ms, origin 34,33"
+  },
+  "hebrewDirection": "rtl"
+ },
+ "consoleErrors": [
+  "Access to script at 'file:///home/user/AirMapper/prototypes/file-protocol/dist/module-probe.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, dat",
+  "Failed to load resource: net::ERR_FAILED",
+  "Fetch API cannot load file:///home/user/AirMapper/prototypes/file-protocol/dist/app.css. URL scheme \"file\" is not supported.",
+  "Access to fetch at 'https://overpass-api.de/api/interpreter' from origin 'null' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+  "Access to fetch at 'https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N32_00_E034_00_DEM/Copernicus_DSM_COG_10_N32_00_E034_00_DEM.tif' from origin 'null' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' head"
+ ]
+}

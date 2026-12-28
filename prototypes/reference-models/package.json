@@ -1,0 +1,3 @@
+{ "name": "airmapper-reference-models", "private": true, "version": "0.0.1", "type": "module",
+  "description": "Phase 1 research prototype. NOT production code.",
+  "scripts": { "test": "node --test", "tables": "node tables.mjs" } }

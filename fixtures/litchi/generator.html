@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>AirMapper: קובצי ניסוי ל-Litchi</title><link rel="icon" href="data:,">
+<style>body{font:16px/1.6 system-ui,"Segoe UI",Arial,sans-serif;max-width:760px;margin:auto;padding:16px;color:#1d2733}label{display:block;margin-block:8px}input,select{font:inherit;padding:4px;margin-inline-start:8px}input{width:9em;direction:ltr;text-align:left}.warn{border-inline-start:4px solid #a4232d;padding-inline-start:12px}#msg{white-space:pre-wrap;direction:ltr;text-align:left}</style></head>
+<body><h1>קובצי ניסוי ל-Litchi</h1>
+<p class="warn">הכלי מחקרי. הקבצים לא נבדקו בטיסה ואינם משימה מוכנה. הנקודות, הגובה וכיוון הטיסה הם באחריותך: בדקו מכשולים, מרחק מאנשים וממבנים, ואישור טיסה באזור. קראו את <bdi>docs/field-tests/FIELD_TEST_PLAN.md</bdi> לפני כל ניסוי.</p>
+<label>ניסוי <select id="id"></select></label><p>מצב מסלול שיש לבחור ב-<bdi>Litchi</bdi>: <bdi id="path"></bdi></p>
+<label>קו רוחב של נקודת ההתחלה <input id="lat" inputmode="decimal"></label><label>קו אורך של נקודת ההתחלה <input id="lon" inputmode="decimal"></label><label>כיוון הקו במעלות מהצפון <input id="bearing" inputmode="decimal"></label>
+<div id="params"></div><button id="go">בדיקה והורדת CSV</button><p id="msg" role="status"></p>
+<script src="litchi-fixtures.js"></script><script>
+const F = LitchiFixtures, $ = i => document.getElementById(i);
+const names = { height: 'גובה מעל נקודת ההמראה (m)', length: 'אורך קו (m)', speed: 'מהירות (m/s)', interval: 'מרווח צילום (s)', holdS: 'זמן זווית קבועה (s)', settleMs: 'המתנה לייצוב (ms)', pitchA: 'זווית גימבל A', pitchB: 'זווית גימבל B', width: 'צלע רשת (m)', spacing: 'מרווח קווים (m)', photoWaitMs: 'המתנה בין צילומים, T07 (ms)' };
+for (const k in F.TESTS) $('id').add(new Option(k)); const show = () => $('path').textContent = F.TESTS[$('id').value].path; $('id').onchange = show; show();
+for (const k in F.DEFAULTS) { const l = document.createElement('label'), i = document.createElement('input'); i.id = k; i.value = F.DEFAULTS[k]; l.append(names[k], i); $('params').append(l); }
+const num = k => $(k).value.trim() === '' ? NaN : Number($(k).value);
+$('go').onclick = () => { try {
+  const id = $('id').value, p = Object.fromEntries(Object.keys(F.DEFAULTS).map(k => [k, num(k)])); if (Object.values(p).some(v => !Number.isFinite(v))) throw new Error('Every parameter must be a number');
+  const csv = F.generate(id, { lat: num('lat'), lon: num('lon'), bearing: num('bearing') }, p), bad = F.validate(csv, { pathMode: F.TESTS[id].path });
+  if (bad.length) throw new Error(bad.join('\n')); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `airmapper_${id}.csv`; a.click(); $('msg').textContent = `${id}: ${csv.trim().split('\n').length - 1} waypoints, structural checks passed`;
+} catch (e) { $('msg').textContent = e.message; } };
+</script></body></html>

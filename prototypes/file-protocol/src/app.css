@@ -1,0 +1,6 @@
+body{font:15px/1.5 system-ui,"Segoe UI",Arial,sans-serif;margin:0;padding-inline:24px;color:#1d2733;background:#f6f8fa}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px}
+.maps{display:grid;grid-template-columns:2fr 1fr 300px;gap:12px}#ml,#lf{height:260px;border:1px solid #c5ced8}
+table{border-collapse:collapse;margin-block:16px;width:100%}td{border-bottom:1px solid #dde3ea;padding:6px;text-align:start;overflow-wrap:anywhere}
+.pass{color:#08703a}.fail{color:#a4232d}.info{color:#4b5b6c}
+td:nth-child(2){white-space:nowrap;overflow-wrap:normal}
