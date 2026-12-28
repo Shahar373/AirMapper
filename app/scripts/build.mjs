@@ -1,6 +1,6 @@
 // Builds ../dist: classic scripts only, everything local, opens from file://.
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { writeExamples } from './examples.ts';
 const root = fileURLToPath(new URL('..', import.meta.url)), out = fileURLToPath(new URL('../../dist/', import.meta.url)); process.chdir(root);
@@ -14,7 +14,9 @@ const jobs = (await build({ ...base, entryPoints: ['src/ui/worker.ts'], write: f
 await build({ ...base, entryPoints: ['src/ui/main.ts'], outfile: out + 'js/airmapper.js', plugins: [text('worker-code', jobs)] });
 for (const f of ['generator.html', 'litchi-fixtures.js']) { mkdirSync(out + 'field-tests', { recursive: true }); copyFileSync(`../fixtures/litchi/${f}`, `${out}field-tests/${f}`); }
 copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl.css', out + 'vendor/maplibre-gl.css'); copyFileSync('static/airmapper.css', out + 'css/airmapper.css'); copyFileSync('static/index.html', out + 'index.html'); cpSync('static/assets', out + 'assets', { recursive: true });
-if (existsSync('static/README_HE.html')) copyFileSync('static/README_HE.html', out + 'README_HE.html');
+for (const f of ['README_HE.html', 'GUIDE_HE.html']) copyFileSync('static/' + f, out + f);
+// Engineering documents that belong to the release.
+mkdirSync(out + 'docs'); for (const f of ['SMART3D_CAPABILITY_MATRIX.md', 'FEATURE_MATRIX.md', 'KNOWN_LIMITATIONS.md', 'PERFORMANCE.md', 'TEST_RESULTS.md', 'field-tests/FIELD_TEST_PLAN.md', ...readdirSync('../docs/guides').map(f => 'guides/' + f)]) copyFileSync('../docs/' + f, out + 'docs/' + f.split('/').pop());
 const lock = JSON.parse(readFileSync('package-lock.json')).packages, runtime = Object.entries(lock).filter(([k, v]) => k.startsWith('node_modules/') && !v.dev && !v.optional);
 writeFileSync(out + 'vendor/THIRD_PARTY_LICENSES.txt', runtime.map(([dir, v]) => { const l = readdirSync(dir).find(f => /^licen[cs]e/i.test(f)); return `${dir.slice(13)} ${v.version} (${v.license ?? 'see text'})\n\n${l ? readFileSync(`${dir}/${l}`, 'utf8').trim() : 'License text is not included in the package.'}`; }).join('\n\n----------------\n\n') + '\n');
 await writeExamples(out + 'examples/');
