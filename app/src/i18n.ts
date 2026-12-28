@@ -161,7 +161,7 @@ const D: Record<string, Pair> = {
   'i-needs-building': ['התכנון של "{name}" דורש לפחות מבנה אחד עם גובה ידוע.', 'The plan for "{name}" needs at least one building with a known height.'],
   'i-adaptive-share': ['תמונות אלכסוניות נבחרו לפי הצורך ב"{name}": {lines} קווים, {share}% מדגימות הקירות נראות מ-3 מיקומים לפחות (יעד {want}%).', 'Oblique photos were chosen by need in "{name}": {lines} lines, {share}% of the wall samples are seen from at least 3 positions (target {want}%).'],
   'i-mixed-path': ['חלק מהמשימה דורש עצירה בנקודות, ולכן כל המסלול מתוכנן בקווים ישרים. זמן הטיסה מתארך.', 'Part of the mission needs stops, so the whole route uses straight lines. This adds flight time.'],
-  'i-hold-too-short': ['ב-{count} מקומות אין די זמן בין התמונות כדי לסובב את הגימבל ולייצב אותו. יש להקטין את המהירות או להגדיל את המרווח.', 'In {count} places there is not enough time between photos to turn and settle the gimbal. Fly slower or increase the spacing.'],
+  'i-hold-too-short': ['ב-{count} מקומות אין די זמן בין התמונות להחזיק, לסובב ולייצב את הגימבל. יש להקטין את המהירות או להגדיל את המרווח.', 'In {count} places there is not enough time between photos to hold, turn and settle the gimbal. Fly slower or increase the spacing.'],
   'i-terrain-waypoints': ['נוספו {count} נקודות ציון במעברים כדי לשמור מרחק מהקרקע בין הנקודות.', '{count} waypoints were added to transits to keep clearance above the ground between waypoints.'],
   'i-climb-limits-speed': ['ב-{count} קטעים המהירות הופחתה כדי לעמוד בקצב הטיפוס או ההנמכה.', 'Speed was reduced on {count} legs to respect the climb or descent rate.'],
   'i-terrain-residual': ['במקומות מסוימים הגובה חורג עד {height} מ׳ מהתחום המבוקש, כי השטח משתנה מהר מהמרחק המזערי בין נקודות.', 'In places the height is up to {height} m outside the requested band, because the ground changes faster than the minimum waypoint distance.'],
@@ -590,6 +590,34 @@ const D: Record<string, Pair> = {
   'ckh-verify-import': ['יש להשוות מספר נקודות, גבהים וזוויות אחרי הייבוא.', 'Compare the number of waypoints, heights and pitches after import.'],
   // Release checks
   'i-leg-spread': ['{count} עצירות צילום הוזזו מעט, כדי לשמור על {distance} מ׳ לפחות בין נקודות. זה המרחק המזערי ש-Litchi מקבל, בתוספת מרווח קטן.', '{count} photo stops were moved slightly to keep at least {distance} m between waypoints. This is the shortest leg that Litchi accepts, plus a small margin.'],
+  // Phase 4: coupled capture limits
+  'i-gimbal-speed': ['המהירות {speed} מ׳/ש׳ גבוהה מדי לתבנית הגימבל. המהירות המרבית שעומדת בכל המגבלות היא {max} מ׳/ש׳ (ערך {value}, גבול {limit}, בדיקה {kind}).', 'Speed {speed} m/s is too fast for the gimbal pattern. The fastest speed that keeps every limit is {max} m/s (value {value}, limit {limit}, check {kind}).'],
+  'i-capture-infeasible': ['אין מהירות שעומדת בכל דרישות הצילום במרווח של {spacing} מ׳ בין תמונות (הגורם המגביל: {limit}). אפשר לעבור לעצירה בכל תמונה, להגדיל גובה או לשנות את התבנית.', 'No speed meets all capture requirements with {spacing} m between photos (limiting factor: {limit}). Stop at every photo, fly higher or change the pattern.'],
+  'i-timing-interval': ['ב-{count} תמונות הזמן מהתמונה הקודמת קצר מהנדרש: {value} שנ׳ במקום {limit} שנ׳.', '{count} photos come too soon after the one before: {value} s instead of {limit} s.'],
+  'i-timing-blur': ['ב-{count} תמונות מריחת התנועה מגיעה ל-{value} פיקסלים, מעל הגבול {limit}.', 'Motion blur reaches {value} px in {count} photos, above the limit of {limit}.'],
+  'i-timing-gimbal-blur': ['ב-{count} תמונות מריחת התנועה יחד עם סיבוב הגימבל מגיעה ל-{value} פיקסלים, מעל הגבול {limit}.', 'Motion blur and gimbal rotation together reach {value} px in {count} photos, above the limit of {limit}.'],
+  'i-timing-gimbal-rate': ['ב-{count} קטעים הגימבל צריך להסתובב ב-{value}° לשנייה, מעל {limit}° לשנייה.', 'On {count} legs the gimbal must turn at {value}°/s, above {limit}°/s.'],
+  'i-timing-settle': ['לפני {count} תמונות הגימבל יציב רק {value} שנ׳ במקום {limit} שנ׳.', 'Before {count} photos the gimbal is still for only {value} s instead of {limit} s.'],
+  'i-timing-hold': ['אחרי {count} תמונות הגימבל מוחזק רק {value} שנ׳ במקום {limit} שנ׳, ועלול לזוז בזמן החשיפה או הקריאה מהחיישן.', 'After {count} photos the gimbal is held for only {value} s instead of {limit} s. It may move during exposure or sensor readout.'],
+  'risk-interval-set': ['הזמן בין התמונות קצר מהמרווח שהוגדר.', 'The time between photos is shorter than the interval you set.'],
+  // Phase 4: why this speed
+  'why-title': ['למה נבחרה המהירות הזאת', 'Why this speed'],
+  'why-line': ['שורה עם {angles}: מרווח {spacing}, מהירות {speed}.', 'Line with {angles}: spacing {spacing}, speed {speed}.'],
+  'why-limit': ['הגורם המגביל: {limit}, עד {max}.', 'Limiting factor: {limit}, up to {max}.'],
+  'why-note': ['כל הבדיקות חושבו יחד עם המרווח והמהירות הסופיים. חישוב תכנון, לא מדידה בטיסה.', 'All checks use the final spacing and speed together. This is a planning calculation, not a flight measurement.'],
+  'lim-interval': ['המרווח בין התמונות', 'photo interval'],
+  'lim-blur': ['מריחת תנועה', 'motion blur'],
+  'lim-aircraft': ['מהירות הרחפן', 'aircraft speed'],
+  'lim-gimbal': ['תנועת הגימבל', 'gimbal movement'],
+  'chk-interval': ['זמן בין תמונות', 'Time between photos'],
+  'chk-blur': ['מריחת תנועה', 'Motion blur'],
+  'chk-gimbal-blur': ['מריחה כולל סיבוב גימבל', 'Blur with gimbal rotation'],
+  'chk-gimbal-rate': ['קצב סיבוב הגימבל', 'Gimbal rate'],
+  'chk-gimbal-time': ['זמן להחזקה, סיבוב וייצוב', 'Time to hold, turn and settle'],
+  'chk-aircraft': ['מהירות הטיסה', 'Flight speed'],
+  'chk-min-speed': ['מהירות אפשרית', 'Possible speed'],
+  'chk-max': ['עד', 'max'],
+  'chk-min': ['לפחות', 'min'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

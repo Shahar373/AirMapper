@@ -3,6 +3,7 @@ import type { FieldTest, MissionType, PassInfo, Project, Settings } from './type
 import { CAMERAS } from './defaults.ts';
 import { footprint, gsdRange, motionBlurPx, nadirGsd, shiftOverlap } from './camera.ts';
 import { gimbalBlurPx, isConstant, maxGap, maxStep } from './pattern.ts';
+import { holdLengths, holdTimes, solveCapture, type CaptureSolution } from './capture.ts';
 import { facadeGeometry } from './structures.ts';
 import { planHeight, settingsOf } from './planner.ts';
 
@@ -30,6 +31,8 @@ export type PassEvaluation = {
   pass: PassInfo; angles: AngleResult[]; intervalS: number; blurPx: number; gimbalBlurPx: number; shutterSkewPx: number; gimbalRate: number;
   /** Aircraft movement during the assumed trigger delay. */
   latencyM: number; risks: string[]; evidence: EvidenceResult;
+  /** Every limit with the final numbers, one entry for each kind of line. Empty for stop-and-capture. */
+  solutions: { cycle: number[]; solution: CaptureSolution }[];
 };
 export function evaluatePass(p: Project, q: PassInfo): PassEvaluation {
   const area = p.areas.find(a => a.id === q.regionId), s = area ? settingsOf(p, area) : p.settings, cam = CAMERAS[s.camera], h = q.heightM ?? planHeight(s), low = q.minHeightM ?? h, exposure = 1 / s.shutterInv, mode = q.mode ?? (s.execution === 'stop' ? 'stop' : 'line'), hdg = q.headingDeg ?? q.bearingDeg, moving = mode !== 'stop';
@@ -37,7 +40,7 @@ export function evaluatePass(p: Project, q: PassInfo): PassEvaluation {
   if (q.distanceM !== undefined) {
     const g = facadeGeometry(s, q.distanceM), gsd = g.gsd, extent = g.up - g.down;
     const angle: AngleResult = { pitch: q.pitchDeg, photos: q.photos, spacingM: q.photoSpacingM, lineGapM: q.lineSpacingM, front: Math.max(0, 1 - q.photoSpacingM / g.widthM), side: q.lineSpacingM ? Math.max(0, 1 - q.lineSpacingM / extent) : 1, sideSameDirection: q.lineSpacingM ? Math.max(0, 1 - q.lineSpacingM / extent) : 1, gsdCm: gsd * 100, gsdNearCm: gsd * 100, gsdFarCm: gsd * 100 };
-    if (moving && interval < 3) risks.push('interval'); return { pass: q, angles: [angle], intervalS: interval, blurPx: motionBlurPx(v, exposure, gsd), gimbalBlurPx: 0, shutterSkewPx: v * cam.readoutS / gsd, gimbalRate: 0, latencyM: v * s.triggerLatencyS, risks, evidence };
+    if (moving && interval < 3 - 1e-3) risks.push('interval'); return { pass: q, angles: [angle], intervalS: interval, blurPx: motionBlurPx(v, exposure, gsd), gimbalBlurPx: 0, shutterSkewPx: v * cam.readoutS / gsd, gimbalRate: 0, latencyM: v * s.triggerLatencyS, risks, evidence, solutions: moving ? [{ cycle: [q.pitchDeg], solution: solveCapture({ s: { ...s, trigger: 'distance' }, cam, needM: q.photoSpacingM, gsd, manual: q.speed }) }] : [] };
   }
   const multi = mode === 'stop' && s.type === 'multiangle', cycles = q.cycles ?? [[q.pitchDeg]], all = [...new Set(cycles.flat())], total = multi ? cycles[0]!.length : cycles.reduce((t, c) => t + c.length, 0), alternating = q.headingDeg == null && !s.oneWay;
   const angles = all.map((pitch): AngleResult => {
@@ -45,10 +48,12 @@ export function evaluatePass(p: Project, q: PassInfo): PassEvaluation {
     const count = multi ? cycles[0]!.filter(x => x === pitch).length / total : cycles.reduce((t, c) => t + c.filter(x => x === pitch).length / c.length, 0) / cycles.length, facing = alternating && pitch > -85 && G % 2 ? 2 : 1;
     return { pitch, photos: Math.round(q.photos * count), spacingM: d, lineGapM: w, front: ov(d, q.bearingDeg), side: ov(w, q.bearingDeg + 90), sideSameDirection: ov(w * facing, q.bearingDeg + 90), gsdCm: g.centre.across * 100, gsdNearCm: g.near.across * 100, gsdFarCm: g.far.along * 100 };
   });
-  const turning = !multi && cycles.some(c => !isConstant(c)), step = turning ? Math.max(...cycles.map(maxStep)) : 0, rate = moving && step ? (mode === 'hold' ? step / Math.max(0.05, interval - s.gimbalSettleS - s.triggerLatencyS) : step / interval) : 0, gsd = nadirGsd(cam, low), gb = mode === 'legstart' ? gimbalBlurPx(cam, rate, exposure) : 0, blur = motionBlurPx(v, exposure, gsd);
-  if (moving && interval < 3) risks.push('interval'); if (rate > s.gimbalRate * 0.9) risks.push('gimbal-rate'); if (blur + gb > s.maxBlurPx + 0.01) risks.push('blur'); if (turning && moving) risks.push('settling'); if (turning && moving && v * s.triggerLatencyS > 0.25 * q.photoSpacingM) risks.push('latency');
+  // Lines of one pass may differ in spacing and speed. Each is checked with its own numbers and the worst one is shown.
+  const gsd = nadirGsd(cam, low), rows = cycles.map((c, i) => { const vi = moving ? q.speeds?.[i] ?? q.speed : 0, d = q.spacings?.[i] ?? q.photoSpacingM, T = d / Math.max(0.01, moving ? vi : q.speed), step = !multi && !isConstant(c) ? maxStep(c) : 0, hold = step && mode === 'hold' ? holdTimes(s, cam, step) : null, lengths = hold && holdLengths(hold, vi), rate = !moving || !step ? 0 : lengths ? step / Math.max(0.01, (d - lengths.hold - lengths.settle) / vi) : step / T, gb = mode === 'legstart' ? gimbalBlurPx(cam, rate, exposure) : 0, blur = motionBlurPx(vi, exposure, gsd); return { v: vi, d, T, step, rate, gb, blur }; });
+  const worst = (k: 'rate' | 'gb' | 'blur' | 'v') => Math.max(...rows.map(r => r[k])), shortest = Math.min(...rows.map(r => r.T)), top = rows.reduce((x, r) => r.blur + r.gb > x.blur + x.gb ? r : x), turning = rows.some(r => r.step > 0);
+  if (moving && shortest < 3 - 1e-3) risks.push('interval'); if (moving && shortest < s.intervalS - 1e-3) risks.push('interval-set'); if (worst('rate') > s.gimbalRate * 1.01) risks.push('gimbal-rate'); if (top.blur + top.gb > s.maxBlurPx + 0.01) risks.push('blur'); if (turning && moving && mode !== 'hold') risks.push('settling'); if (rows.some(r => r.step && moving && r.v * s.triggerLatencyS > 0.25 * r.d)) risks.push('latency');
   if (angles.some(a => a.front < 0.6)) risks.push('thin-angle');
-  return { pass: q, angles, intervalS: interval, blurPx: blur, gimbalBlurPx: gb, shutterSkewPx: v * cam.readoutS / gsd, gimbalRate: rate, latencyM: v * s.triggerLatencyS, risks, evidence };
+  const vMax = worst('v'); return { pass: q, angles, intervalS: shortest, blurPx: top.blur, gimbalBlurPx: top.gb, shutterSkewPx: vMax * cam.readoutS / gsd + (mode === 'legstart' ? gimbalBlurPx(cam, worst('rate'), cam.readoutS) : 0), gimbalRate: worst('rate'), latencyM: vMax * s.triggerLatencyS, risks, evidence, solutions: moving ? cycles.map((c, i) => ({ cycle: c, solution: solveCapture({ s: { ...s, patternMode: mode === 'hold' ? 'hold' : 'legstart', trigger: 'distance' }, cam, needM: rows[i]!.d, gsd, cycle: c, manual: rows[i]!.v }) })) : [] };
 }
 export type StrategyInfo = { type: MissionType; group: 'map' | 'smart' | 'structure'; needs: 'region' | 'building' | 'corridor' | 'both'; continuous: NonNullable<PassInfo['mode']> | null; stop: boolean };
 /** One row per strategy; the capability matrix in the interface and in the documents comes from here. */

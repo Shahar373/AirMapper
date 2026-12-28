@@ -1,6 +1,7 @@
 // Shared vocabulary of the route generator.
 import type { Area, CapturePurpose, GimbalSchedule, MissionType, Settings, XY } from './types.ts';
 import type { SpeedLimit } from './camera.ts';
+import type { CaptureSolution } from './capture.ts';
 import { dist } from './geo.ts';
 import type { Band } from './follow.ts';
 
@@ -15,7 +16,7 @@ export type PassSpec = {
   /** Only lines that look at the surroundings of buildings. */
   near?: boolean;
 };
-export type PassGeometry = { photoSpacingM: number; maxLineSpacingM: number; speed: number; limit: SpeedLimit; footprint: XY[] };
+export type PassGeometry = { photoSpacingM: number; maxLineSpacingM: number; speed: number; limit: SpeedLimit; footprint: XY[]; solution: CaptureSolution };
 /** A straight photo line on the ground (`shift`) or in the air. `altM` fixes the height; otherwise the pass decides. */
 export type Line = { kind: 'line'; a: XY; b: XY; course: number; hdg: number; pitch: number; cycle: number[] | null; geo: PassGeometry; altM: number | null; shift: boolean; /** Length at both ends that may be cut without losing required coverage. */ slackM: number };
 export type Pose = { q: XY; hdg: number; pitch: number; altM: number };

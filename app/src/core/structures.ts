@@ -1,7 +1,8 @@
 // Routes around, along and above one building. All distances are measured from the entered footprint.
 import type { Area, Issue, MissionType, Project, Settings, StructureType, XY } from './types.ts';
-import { CAMERAS, MAVIC_AIR_2 } from './defaults.ts';
-import { captureSpeedLimit, fPx } from './camera.ts';
+import { CAMERAS } from './defaults.ts';
+import { fPx } from './camera.ts';
+import { solveCapture } from './capture.ts';
 import { bearing, buffer, deg, dist, norm360, rad, type Frame } from './geo.ts';
 import { obstacleTop } from './heights.ts';
 import { prisms, wallsOf, type Prism } from './visibility.ts';
@@ -48,13 +49,14 @@ export function structurePlan(p: Project, f: Frame, a: Area, s: Settings, type: 
   const base = solid.baseM, top = solid.topM, D = standoff(s), need = (s.obstacleMarginM + s.horizontalUncertaintyM + 0.01) * 1.02, maxAlt = base + s.maxHeightM, g = facadeGeometry(s, D), round = (x: number) => Math.round(x * 10) / 10;
   const passes: PreparedPass[] = [], safeTop = obstacleTop(p, a).topM!;
   if (type !== 'roof' && D < need) return fail('standoff-margin', { distance: round(D), need: round(need + 0.05) });
-  const interval = (stepM: number, gsd: number): PassGeometry => { const limit = captureSpeedLimit({ spacingM: stepM, intervalS: s.intervalS, exposureS: 1 / s.shutterInv, gsd, maxBlurPx: s.maxBlurPx, maxSpeed: MAVIC_AIR_2.maxSpeed }); return { photoSpacingM: stepM, maxLineSpacingM: g.levelStepM, speed: s.speed ?? Math.max(0.1, Math.floor(limit.speed * 100) / 100), limit, footprint: [] }; };
+  // `timed`: only straight facade lines follow a time trigger. A chain of waypoints takes one photo at each of them.
+  const interval = (stepM: number, gsd: number, timed = false): PassGeometry => { const x = solveCapture({ s: timed ? s : { ...s, trigger: 'distance' }, cam: CAMERAS[s.camera], needM: stepM, gsd }); return { photoSpacingM: x.spacingM, maxLineSpacingM: g.levelStepM, speed: x.speed, limit: x.limit, footprint: [], solution: x }; };
   const pass = (kind: StructureType, geo: PassGeometry, options: Option[], zs: number[], pitch: number, dist_: number): PreparedPass => ({ target: a, type: kind, s, spec: { purpose: 'oblique', bearing: 0, pitch, front: s.facadeFront, side: s.facadeSide, lineSpacingM: null }, geo, lineSpacing: zs.length > 1 ? Math.abs(zs[1]! - zs[0]!) : 0, options, h: Math.max(...zs) - base, hMin: Math.min(...zs) - base, altM: Math.max(...zs), band: null, hardLo: false, minAltM: Math.min(...zs), distanceM: dist_ });
   const report = (l: ReturnType<typeof facadeLevels>) => { if (l.uncoveredBottomM > 0.3) issues.push({ code: 'facade-bottom', severity: 'warning', params: { name: a.name, height: round(l.uncoveredBottomM) } }); if (l.uncoveredTopM > 0.3) issues.push({ code: 'facade-top', severity: 'warning', params: { name: a.name, height: round(l.uncoveredTopM) } }); if (l.zs.length > 1 && l.overlap < s.facadeSide - 0.005) issues.push({ code: 'facade-level-overlap', severity: 'warning', params: { name: a.name, percent: Math.round(l.overlap * 100), want: Math.round(s.facadeSide * 100) } }); };
 
   if (type === 'facade') {
     const walls = wallsOf(solid).filter(w => s.facades === null || s.facades.includes(w.index)); if (!walls.length) return fail('facade-none');
-    const l = facadeLevels(s, g, base, top, maxAlt), geo = interval(g.stepM, g.gsd), ext = g.stepM; report(l);
+    const l = facadeLevels(s, g, base, top, maxAlt), geo = interval(g.stepM, g.gsd, true), ext = g.stepM; report(l);
     const stack = (w: typeof walls[number], flip: boolean, down: boolean): Line[] => (down ? [...l.zs].reverse() : l.zs).map((z, k) => {
       const u: XY = [(w.b[0] - w.a[0]) / w.lengthM, (w.b[1] - w.a[1]) / w.lengthM], P = (q: XY, e: number): XY => [q[0] + w.normal[0] * D + u[0] * e, q[1] + w.normal[1] * D + u[1] * e], ends: [XY, XY] = [P(w.a, -ext), P(w.b, ext)], [A, B] = (k % 2 > 0) !== flip ? [ends[1], ends[0]] : ends;
       return { kind: 'line', a: A, b: B, course: bearing(A, B), hdg: norm360(w.facingDeg + 180), pitch: s.facadePitch, cycle: null, geo, altM: z, shift: false, slackM: ext };

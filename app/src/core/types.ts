@@ -98,7 +98,7 @@ export type PassInfo = {
   id: string; regionId: string; purpose: CapturePurpose; bearingDeg: number; pitchDeg: number;
   photoSpacingM: number; lineSpacingM: number; speed: number; lines: number; photos: number;
   /** Phase 3 details. Missing in missions saved by v0.5. */
-  type?: MissionType; cycles?: number[][]; /** Photo spacing of each cycle, when lines differ. */ spacings?: number[]; heightM?: number; minHeightM?: number; headingDeg?: number | null; targetId?: string | null; distanceM?: number; mode?: 'line' | PatternMode | 'stop' | 'chain'; share?: number;
+  type?: MissionType; cycles?: number[][]; /** Photo spacing of each cycle, when lines differ. */ spacings?: number[]; /** Speed on each cycle, when lines differ. */ speeds?: number[]; heightM?: number; minHeightM?: number; headingDeg?: number | null; targetId?: string | null; distanceM?: number; mode?: 'line' | PatternMode | 'stop' | 'chain'; share?: number;
 };
 export type Mission = {
   type: MissionType;
@@ -111,6 +111,8 @@ export type Mission = {
   /** Settings the mission was generated from, to detect stale missions. */
   settingsKey: string;
   gridBearingDeg: number | null;
+  /** Waypoints that the generator left out because they changed no photo, height or clearance. */
+  savedWaypoints?: number;
 };
 
 export type Settings = {

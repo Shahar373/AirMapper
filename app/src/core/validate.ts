@@ -7,6 +7,7 @@ import { checkHeights, elevation, legHeights, type LegHeights } from './elevatio
 import { terrainReference } from './terrain.ts';
 import type { PassEvaluation } from './smart3d.ts';
 import type { ReturnAnalysis } from './returns.ts';
+import type { Timing } from './timing.ts';
 import type { Simulation } from './simulate.ts';
 import { obstacleTop, regionGround } from './heights.ts';
 import { passGeometry, passSpecs, planHeight, settingsKey } from './planner.ts';
@@ -28,15 +29,15 @@ export function settingIssues(p: Project): Issue[] {
       if (s.intervalS < cam.minIntervalS) add('interval-below-min', 'error', { interval: s.intervalS, min: cam.minIntervalS });
       else if (s.intervalS < 3 && s.camera === '12MP') add('interval-2s', 'warning');
       const seen = new Set<string>();
-      for (const spec of passSpecs(s, s.bearing ?? 0)) {
-        const g = passGeometry(s, spec, h);
-        if (!g) { add('pitch-horizon', 'error'); continue; }
-        if (s.speed !== null) {
-          const need = g.photoSpacingM / s.speed;
-          if (s.trigger === 'distance' && need < s.intervalS - 1e-6 && !seen.has('v')) { seen.add('v'); add('speed-interval', 'error', { speed: s.speed, max: r2(g.photoSpacingM / s.intervalS), interval: s.intervalS, spacing: r2(g.photoSpacingM) }); }
-          const px = s.speed / s.shutterInv / nadirGsd(cam, h);
-          if (px > s.maxBlurPx + 1e-6 && !seen.has('b')) { seen.add('b'); add('blur', 'error', { blur: r2(px), max: s.maxBlurPx, shutter: shutterFor(s.speed, nadirGsd(cam, h), s.maxBlurPx) }); }
-        } else if (g.limit.limit === 'blur' && !seen.has('b')) { seen.add('b'); add('blur-limits-speed', 'info', { speed: g.speed }); }
+      const once = (code: string, severity: Issue['severity'], params: Issue['params']) => { if (!seen.has(code)) { seen.add(code); add(code, severity, params); } };
+      for (const spec of passSpecs(s, s.bearing ?? 0)) for (let line = 0; line < (spec.cycles?.length ?? 1); line++) {
+        const g = passGeometry(s, spec, h, line); if (!g) { once('pitch-horizon', 'error', {}); continue; }
+        const x = g.solution, bad = (id: string) => x.checks.find(c => c.id === id && !c.ok), best = r2(x.limit.speed);
+        if (bad('interval') || bad('spacing')) { const need = bad('spacing')?.limit ?? g.photoSpacingM; once('speed-interval', 'error', { speed: x.speed, max: r2(need / s.intervalS), interval: s.intervalS, spacing: r2(need) }); }
+        const blur = bad('blur'); if (blur) once('blur', 'error', { blur: r2(blur.value), max: s.maxBlurPx, shutter: shutterFor(x.speed, nadirGsd(cam, h), s.maxBlurPx) });
+        const turn = bad('gimbal-rate') ?? bad('gimbal-time') ?? (blur ? undefined : bad('gimbal-blur')); if (turn && !bad('min-speed')) once('gimbal-speed', 'error', { speed: x.speed, max: best, value: r2(turn.value), limit: r2(turn.limit), kind: turn.id });
+        if (bad('min-speed')) once('capture-infeasible', 'error', { limit: x.limit.limit, spacing: r2(g.photoSpacingM) });
+        if (s.speed === null && x.limit.limit === 'blur') once('blur-limits-speed', 'info', { speed: x.speed });
       }
     } else if (s.camera === '48MP') add('48mp-stop', 'warning');
     if (s.type === 'double' && s.doublePitch <= -85) add('double-nadir', 'info');
@@ -62,7 +63,7 @@ export function areaIssues(p: Project, f: Frame): Issue[] {
   if (assumed.length) out.push({ code: 'ground-assumed', severity: 'warning', params: { names: assumed.map(a => a.name).join(', ') } });
   return out;
 }
-export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: Predicted; comparison: PlanComparison | null; battery: ReturnType<typeof batteryResult>; coverage: Coverage | null; sim: Simulation; returns: ReturnAnalysis | null; legs: LegHeights[]; evaluations: PassEvaluation[] }): Issue[] {
+export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: Predicted; comparison: PlanComparison | null; battery: ReturnType<typeof batteryResult>; coverage: Coverage | null; sim: Simulation; returns: ReturnAnalysis | null; legs: LegHeights[]; evaluations: PassEvaluation[]; timing: Timing | null }): Issue[] {
   const out: Issue[] = [], add = (code: string, severity: Issue['severity'], params?: Issue['params'], waypoints?: number[]) => out.push({ code, severity, ...(params ? { params } : {}), ...(waypoints ? { waypoints } : {}) });
   const w = m.waypoints, pos = w.map(x => f.xy(x.at));
   if (!p.takeoff) add('no-takeoff', 'warning');
@@ -111,6 +112,8 @@ export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: 
     if (x.risks.includes('gimbal-rate')) add('gimbal-rate', 'error', { rate: Math.round(x.gimbalRate), max: s.gimbalRate });
     for (const g of x.angles) if (g.front < 0.6 && x.angles.length > 1) add('angle-overlap', 'warning', { pitch: g.pitch, percent: Math.round(g.front * 100) });
   }
+  // The finished route is checked photo by photo. A generated route has no findings here unless a speed was set by hand.
+  if (o.timing) for (const code of new Set(o.timing.violations.map(x => x.code))) { const v = o.timing.violations.filter(x => x.code === code), low = code === 'interval' || code === 'settle' || code === 'hold', value = (low ? Math.min : Math.max)(...v.map(x => x.value)); add('timing-' + code, code === 'interval' && m.origin === 'edited' && value >= CAMERAS[s.camera].minIntervalS ? 'warning' : 'error', { count: v.length, value: r2(value), limit: r2(v[0]!.limit) }, [...new Set(v.map(x => x.waypoint))]); }
   if (o.coverage?.facades && m.origin !== 'manual' && o.coverage.facades.share3 < 0.5) add('facade-thin', 'info', { percent: Math.round(o.coverage.facades.share3 * 100) });
   if (o.coverage?.unknownSolids.length) add('solids-unknown', 'warning', { names: o.coverage.unknownSolids.join(', ') });
   if (o.coverage && o.coverage.cells.length) { if (o.coverage.share1 < 0.995) add('coverage-gap', 'warning', { percent: r1((1 - o.coverage.share1) * 100) }); else if (o.coverage.share3 < 0.99) add('coverage-thin', 'warning', { percent: r1((1 - o.coverage.share3) * 100) }); }

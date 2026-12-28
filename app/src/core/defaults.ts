@@ -1,6 +1,6 @@
 import type { AircraftProfile, Area, AreaKind, BatterySettings, CameraMode, CameraProfile, HeightValue, LL, Project, Settings } from './types.ts';
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '1.0.0-RC1';
 
 export const MAVIC_AIR_2: AircraftProfile = {
   id: 'mavic-air-2', name: 'DJI Mavic Air 2', maxSpeed: 12, maxClimb: 4, maxDescent: 3, batteryWh: 40.42, massKg: 0.57, wind: 10,

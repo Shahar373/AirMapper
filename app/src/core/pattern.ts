@@ -23,10 +23,5 @@ export function maxGap(c: number[], pitch: number): number {
 }
 /** Largest gimbal step between consecutive photos, degrees. */
 export const maxStep = (c: number[]) => Math.max(...c.map((x, i) => Math.abs(x - c[(i + 1) % c.length]!)));
-/** Fastest speed at which the gimbal can follow the pattern with the planning rate. */
-export function gimbalSpeedLimit(s: Settings, c: number[], spacingM: number): number {
-  const step = maxStep(c); if (!step) return Infinity;
-  return spacingM / (step / s.gimbalRate + (s.patternMode === 'hold' ? s.gimbalSettleS + s.triggerLatencyS : 0));
-}
 /** Image shift during exposure caused by a turning gimbal, pixels at the image centre. */
 export const gimbalBlurPx = (cam: CameraProfile, degPerS: number, exposureS: number) => degPerS * Math.PI / 180 * exposureS * cam.focalMm / (cam.sensorWmm / cam.widthPx);

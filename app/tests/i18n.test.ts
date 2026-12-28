@@ -4,7 +4,7 @@ const src = (d: string) => readdirSync(new URL(`../src/${d}/`, import.meta.url))
 const all = (s: string, re: RegExp) => [...s.matchAll(re)].map(m => m[1]!);
 test('every issue and error code has text in both languages', () => {
   const core = src('core'), li = src('litchi'), io = src('io');
-  const issues = [...all(core, /\bcode: '([\w-]+)'/g), ...all(core, /(?<![.\w])add\('([\w-]+)'/g), ...all(li, /\b(?:code: |mark\()'((?:lt|im)-[\w-]+)'/g), ...['nofly', 'obstacle'].flatMap(k => ['leg', 'outbound', 'return'].map(p => `${k}-${p}`)), 'height-reference-mismatch', 'height-datum-mismatch', 'height-datum-missing'].filter(c => !['height-', 'takeoffLanding', 'gimbal', 'yaw', 'hover', 'transit'].includes(c));
+  const issues = [...all(core, /\bcode: '([\w-]+)'/g), ...all(core, /(?<![.\w])add\('([\w-]+)'/g), ...all(li, /\b(?:code: |mark\()'((?:lt|im)-[\w-]+)'/g), ...['nofly', 'obstacle'].flatMap(k => ['leg', 'outbound', 'return'].map(p => `${k}-${p}`)), 'height-reference-mismatch', 'height-datum-mismatch', 'height-datum-missing', ...['interval', 'blur', 'gimbal-blur', 'gimbal-rate', 'settle', 'hold'].map(k => 'timing-' + k)].filter(c => !['timing-', 'height-', 'takeoffLanding', 'gimbal', 'yaw', 'hover', 'transit'].includes(c));
   const errors = [...all(li + io, /Error\('([\w-]+)'/g)]; assert.ok(issues.length > 60 && errors.length > 12); for (const c of issues) assert.ok(hasText('i-' + c), 'i-' + c); for (const c of errors) assert.ok(hasText('e-' + c), 'e-' + c);
   for (const c of all(li.slice(li.indexOf('export function checklist')), /code: '([\w-]+)', value/g)) assert.ok(hasText('ck-' + c), 'ck-' + c);
 });

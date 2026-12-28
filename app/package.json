@@ -1,7 +1,7 @@
 {
   "name": "airmapper",
   "private": true,
-  "version": "0.9.0",
+  "version": "1.0.0-RC1",
   "type": "module",
   "description": "Local photogrammetry mission planner for the DJI Mavic Air 2 with Litchi",
   "scripts": {

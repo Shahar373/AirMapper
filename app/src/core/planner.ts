@@ -1,6 +1,6 @@
 import type { Area, CapturePurpose, CaptureEvent, Issue, Mission, PassInfo, Project, Settings, Waypoint, XY } from './types.ts';
 import { CAMERAS, MAVIC_AIR_2 } from './defaults.ts';
-import { cameraAxes, captureSpeedLimit, centreOffset, footprint, fPx, heightForGsd, nadirGsd, spacingFor } from './camera.ts';
+import { cameraAxes, centreOffset, footprint, fPx, heightForGsd, nadirGsd, spacingFor } from './camera.ts';
 import { bearing, buffer, dist, inPoly, insideParts, localFrame, norm360, rad, type Frame, type Poly } from './geo.ts';
 import { barriers, blocked, cornerEnvelope, detour, envelopeBlocked, toPoly, type Barrier } from './avoid.ts';
 import { RATES } from './energy.ts';
@@ -8,7 +8,8 @@ import { elevation } from './elevation.ts';
 import { predictCaptures } from './execution.ts';
 import { follow, type Band, type Knot } from './follow.ts';
 import { regionGround } from './heights.ts';
-import { gimbalBlurPx, gimbalSpeedLimit, isConstant, maxGap, maxStep, patternCycles } from './pattern.ts';
+import { exposureWindow, GIMBAL_LEG_M, holdLengths, solveCapture } from './capture.ts';
+import { gimbalBlurPx, isConstant, maxGap, patternCycles } from './pattern.ts';
 import { pitchAt } from './schedule.ts';
 import { isStructure, structurePlan, structureTargets } from './structures.ts';
 import { option, type Chain, type Item, type Line, type Option, type PassGeometry, type PassSpec, type PreparedPass } from './strokes.ts';
@@ -53,16 +54,8 @@ export function passGeometry(s: Settings, spec: PassSpec, h: number, line = 0): 
     need = Infinity; for (const pt of new Set(c)) { const q = footprint(cam, h, hdg, pt); if (!q) return null; need = Math.min(need, spacingFor(q, pt === spec.pitch ? spec.front : spec.obliqueFront ?? spec.front, spec.bearing) / maxGap(c, pt)); }
     rows = maxGap(spec.cycles!.map(x => x.includes(spec.pitch) ? 1 : 0), 1);
   }
-  let d = spec.photoSpacingM ?? Math.floor(need * 100) / 100;
-  const gsd = nadirGsd(cam, h); let limit = captureSpeedLimit({ spacingM: d, intervalS: s.intervalS, exposureS: 1 / s.shutterInv, gsd, maxBlurPx: s.maxBlurPx, maxSpeed: MAVIC_AIR_2.maxSpeed });
-  if (c && !isConstant(c) && s.execution === 'continuous') {
-    // The gimbal must keep up, and while it turns it adds its own motion blur.
-    let v = gimbalSpeedLimit(s, c, d); if (s.patternMode === 'legstart') v = Math.min(v, s.maxBlurPx / (1 / gsd / s.shutterInv + gimbalBlurPx(cam, maxStep(c) / d, 1 / s.shutterInv)));
-    if (v < limit.speed) limit = { speed: v, limit: 'gimbal' };
-  }
-  const speed = s.speed ?? Math.max(0.1, Math.floor(limit.speed * 100) / 100);
-  if (s.trigger === 'time' && s.execution === 'continuous') d = Math.min(d, speed * s.intervalS);
-  return { photoSpacingM: d, maxLineSpacingM: spec.lineSpacingM ?? spacingFor(fp, spec.side!, spec.bearing + 90) / rows, speed, limit, footprint: fp };
+  const x = solveCapture({ s, cam, needM: spec.photoSpacingM ?? need, gsd: nadirGsd(cam, h), cycle: c ?? null });
+  return { photoSpacingM: x.spacingM, maxLineSpacingM: spec.lineSpacingM ?? spacingFor(fp, spec.side!, spec.bearing + 90) / rows, speed: x.speed, limit: x.limit, footprint: fp, solution: x };
 }
 
 type Interval = [number, number];
@@ -257,6 +250,8 @@ export type GenerateOptions = { bearing?: number; /** Quick version for comparin
 
 /** Distance by which a photo leg stops before the next photo when a waypoint splits a line: the interval restarts there without a double photo. */
 const SPLIT_M = 0.2;
+/** Part of a photo spacing that a capture leg may continue behind its last photo without risking another one. */
+const THROUGH = 0.8;
 export type JobList = { passes: PreparedPass[][]; rank: number[]; issues: Issue[]; failed: boolean };
 /** One entry per region or structure, each with its own settings. */
 function jobs(p: Project, f: Frame, b: number, opt: GenerateOptions): JobList {
@@ -283,7 +278,7 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
   const s = p.settings, list = jobs(p, f, b, opt), issues: Issue[] = [...list.issues]; if (list.failed) return { mission: null, issues };
   const home = p.takeoff ? f.xy(p.takeoff.at) : null, seq = sequence(list.passes, list.rank, home), e = elevation(p, f), straight = seq.some(x => x.pass.s.execution === 'stop' || !!x.pass.spec.views);
   if (straight && seq.some(x => x.pass.s.execution !== 'stop' && !x.pass.spec.views)) issues.push({ code: 'mixed-path', severity: 'info' });
-  const once = new Set<string>(), wps: Waypoint[] = [], caps: CaptureEvent[] = [], passes: PassInfo[] = [], pos: XY[] = []; let lost = 0, blockedLegs = 0, id = 0, residual = 0;
+  const once = new Set<string>(), wps: Waypoint[] = [], caps: CaptureEvent[] = [], passes: PassInfo[] = [], pos: XY[] = []; let lost = 0, blockedLegs = 0, id = 0, residual = 0, removed = 0;
   const bsFor = new Map<number, Barrier[]>(), getBs = (alt: number) => { const k = Math.round(alt * 100) / 100; let v = bsFor.get(k); if (!v) bsFor.set(k, v = barriers(p, f, k)); return v; };
   const push = (at: XY, o: Partial<Waypoint> & { heightM: number }) => {
     pos.push(at); wps.push({ id: `w${++id}`, at: f.ll(at), heightRef: 'takeoff', speed: s.transitSpeed, heading: { mode: 'course' }, pitch: { mode: 'fixed', deg: -90 }, poiId: null, cornerM: 0, trigger: { kind: 'none' }, actions: [], role: 'transit', passId: null, ...o });
@@ -308,17 +303,34 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
       else { let yaw = 0, tilt = NaN; push(q, { heightM: z, heading, passId: pid, role: 'stop', pitch: { mode: 'free' }, speed: ps.speed ?? Math.min(5, s.transitSpeed), actions: views.flatMap(v => { const out: Waypoint['actions'] = []; if (v.yaw !== yaw) { yaw = v.yaw; out.push({ type: 'rotate', value: norm360(hdg + yaw) }); } if (v.pitch !== tilt) { tilt = v.pitch; out.push({ type: 'tilt', value: tilt }); } out.push({ type: 'stay', value: ps.settleS }, { type: 'photo', value: 0 }); return out; }) }); }
       views.forEach(v => shot(q, z, hdg + v.yaw, v.pitch, pid));
     };
+    // A straight run-in, or, where a barrier leaves no room for it, a short one from another side so that the gimbal can still settle.
+    const approach = (q: XY, u: XY, turnM: number, rest: number, bs: Barrier[]) => ([[u, turnM], ...(rest ? [u, [-u[1], u[0]], [u[1], -u[0]], [-u[0], -u[1]]].map(w => [w, rest]) : [])] as [XY, number][]).filter(x => x[1] > 0).map(([w, m]): XY => [q[0] - w[0] * m, q[1] - w[1] * m]).find(x => !blocked(x, q, bs)) ?? null;
     // One waypoint for every photo. The interval of each leg is longer than the leg, so only the photo at its start is taken.
     const chain = (poses: { q: XY; z: number; hdg: number; pitch: number }[], geo: PassGeometry, dirIn: XY) => {
-      const v = geo.speed, bs = getBs(Math.min(...poses.map(x => x.z))), first = poses[0]!, last = poses[poses.length - 1]!, a: XY = [first.q[0] - dirIn[0] * ps.turnM, first.q[1] - dirIn[1] * ps.turnM], inOk = ps.turnM > 0 && !blocked(a, first.q, bs), common = (x: typeof first) => ({ heightM: x.z, heading: { mode: 'fixed' as const, deg: x.hdg }, pitch: { mode: 'fixed' as const, deg: x.pitch }, passId: pid, speed: v });
-      link(inOk ? a : first.q, first.z, first.pitch); if (inOk) push(a, { ...common(first), role: 'runin', cornerM: ps.turnM });
-      poses.forEach((x, i) => {
-        const nx = poses[i + 1], L = nx ? dist(x.q, nx.q) : 1, hold = ps.patternMode === 'hold' && nx && nx.pitch !== x.pitch ? Math.max(0.7, v * (ps.triggerLatencyS + 0.2)) : 0, held = hold > 0 && hold < L - 0.7;
-        if (hold && !held) holdFail++;
-        push(x.q, { ...common(x), role: 'capture', cornerM: 0.2, trigger: { kind: 'distance', valueM: Math.ceil((held ? hold : L) + 1) } }); once.add(`w${id}`); shot(x.q, x.z, x.hdg, x.pitch, pid);
-        if (held) push([x.q[0] + (nx.q[0] - x.q[0]) * hold / L, x.q[1] + (nx.q[1] - x.q[1]) * hold / L], { ...common(x), heightM: x.z + (nx.z - x.z) * hold / L, role: 'capture', cornerM: 0.2 });
-      });
-      const prev = poses[poses.length - 2] ?? first, L = dist(prev.q, last.q), u: XY = L > 0.01 ? [(last.q[0] - prev.q[0]) / L, (last.q[1] - prev.q[1]) / L] : dirIn, z = ([u, [-u[1], u[0]], [u[1], -u[0]], [-u[0], -u[1]]] as XY[]).map((w): XY => [last.q[0] + w[0], last.q[1] + w[1]]).find(q => !blocked(last.q, q, bs)); if (z) push(z, { ...common(last), role: 'runout', cornerM: 0.2, speed: s.transitSpeed });
+      const v = geo.speed, bs = getBs(Math.min(...poses.map(x => x.z))), first = poses[0]!, last = poses[poses.length - 1]!, rest = geo.solution.hold?.settleS ? Math.max(GIMBAL_LEG_M, v * geo.solution.hold.settleS) : 0, a = approach(first.q, dirIn, ps.turnM, rest, bs), common = (x: typeof first) => ({ heightM: x.z, heading: { mode: 'fixed' as const, deg: x.hdg }, pitch: { mode: 'fixed' as const, deg: x.pitch }, passId: pid, speed: v });
+      link(a ?? first.q, first.z, first.pitch); if (a) push(a, { ...common(first), role: 'runin', cornerM: ps.turnM });
+      // The gimbal must not turn towards the next line before the last photo has been read out.
+      const reach = Math.max(1, v * exposureWindow(ps)), on = (x: typeof first, y: typeof first, t: number): XY => [x.q[0] + (y.q[0] - x.q[0]) * t, x.q[1] + (y.q[1] - x.q[1]) * t], same = (x: typeof first, y: typeof first) => x.pitch === y.pitch && x.hdg === y.hdg;
+      for (let i = 0; i < poses.length; i++) {
+        const x = poses[i]!;
+        // Photos with one pitch on one straight, evenly climbing line need a single waypoint, as long as the leg ends where the gimbal is still held.
+        let j = i; if (geo.solution.hold) { while (j + 1 < poses.length && same(x, poses[j + 1]!)) j++; for (let k = i + 1; k < j; k++) { const t = (k - i) / (j - i), q = on(x, poses[j]!, t), y = poses[k]!; if (dist(q, y.q) > 0.02 || Math.abs(x.z + (poses[j]!.z - x.z) * t - y.z) > 0.05) { j = i; break; } } }
+        const z = poses[j]!, nx = poses[j + 1], L = nx ? dist(z.q, nx.q) : reach, turn = nx && nx.pitch !== z.pitch && geo.solution.hold ? holdLengths(geo.solution.hold, v) : null, held = turn !== null && turn.hold + turn.move + turn.settle <= L + 0.02;
+        if (turn && !held) holdFail++;
+        if (j > i && !held && nx) j = i;                 // the leg would run into the next photo
+        const end = poses[j]!, alone = j === i, next = poses[j + 1], D = next ? dist(end.q, next.q) : reach; removed += j - i;
+        // Around a corner two positions are closer than the planned step, so that leg is flown slower. A speed set by hand is kept and checked.
+        let pace = v; if (ps.speed === null && next && alone && !held) {
+          pace = Math.min(v, D / ps.intervalS); const cam = CAMERAS[ps.camera], exp = 1 / ps.shutterInv, turnDeg = Math.abs(next.pitch - end.pitch);
+          // Between two levels of a structure the gimbal turns as well. The planned speed of a pattern already allows for that.
+          if (turnDeg > 0 && !pass.spec.cycles) pace = Math.min(pace, ps.maxBlurPx / ((geo.solution.checks.find(c => c.id === 'blur')?.value ?? 0) / v + gimbalBlurPx(cam, turnDeg / D, exp)), D * ps.gimbalRate / turnDeg);
+          pace = Math.max(0.1, Math.floor(pace * 100 + 1e-6) / 100);
+        }
+        push(x.q, { ...common(x), speed: pace, role: 'capture', cornerM: 0.2, trigger: { kind: 'distance', valueM: alone ? Math.ceil((held ? turn.hold : D) + 1) : dist(x.q, end.q) / (j - i) } }); if (alone) once.add(`w${id}`); for (let k = i; k <= j; k++) { const y = poses[k]!; shot(y.q, y.z, y.hdg, y.pitch, pid); }
+        if (held && next) for (const [m, who] of [[turn.hold, end], ...(turn.settle ? [[L - turn.settle, next] as const] : [])] as [number, typeof first][]) push(on(end, next, m / L), { ...common(who), heightM: end.z + (next.z - end.z) * m / L, role: 'capture', cornerM: 0.2 });
+        i = j;
+      }
+      const prev = poses[poses.length - 2] ?? first, L = dist(prev.q, last.q), u: XY = L > 0.01 ? [(last.q[0] - prev.q[0]) / L, (last.q[1] - prev.q[1]) / L] : dirIn, z = ([u, [-u[1], u[0]], [u[1], -u[0]], [-u[0], -u[1]]] as XY[]).map((w): XY => [last.q[0] + w[0] * reach, last.q[1] + w[1] * reach]).find(q => !blocked(last.q, q, bs)); if (z) push(z, { ...common(last), role: 'runout', cornerM: 0.2, speed: s.transitSpeed });
     };
     let holdFail = 0;
     for (const it of items) {
@@ -343,35 +355,39 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
           let ks: Knot[] = o.knots; if (pass.hardLo) ks = lift(ks, t => pass.band!(at(r.start, t))?.lo ?? -Infinity, e.stepM); return ks.map(x => ({ m: Math.round(x.t / r.d), z: Number.isFinite(x.z) ? Math.round(x.z * 10) / 10 : pass.altM }));
         };
         let ks = fit(); if ((ks.length - 2) * SPLIT_M > r.n * r.d - r.needM + 1e-9 && ks.length > 2) { r = { ...r, start: at(r.start, -r.d / 2), n: r.n + 1 }; ks = fit(); }
-        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = Math.max(Math.min(1, 0.3 * r.d), Math.min(MIN_LEG_M, 0.6 * r.d)), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
-        const lastJ = ks.length - 2, tEnd = ts[lastJ]! + (r.n - ks[lastJ]!.m) * r.d, end = at(r.start, tEnd), z0 = note(ks[0]!.z), z1 = note(ks[ks.length - 1]!.z), a = at(r.start, -ps.turnM), z = at(end, over + ps.turnM);
-        const inOk = ps.turnM > 0 && !blocked(a, r.start, bs), outOk = ps.turnM > 0 && !blocked(end, z, bs);
-        link(inOk ? a : r.start, z0, l.pitch);
-        if (inOk) push(a, { ...common, heightM: z0, role: 'runin', cornerM: ps.turnM });
+        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = Math.max(Math.min(1, 0.3 * r.d), Math.min(MIN_LEG_M, 0.6 * r.d), Math.min(THROUGH * r.d, l.geo.speed * exposureWindow(ps))), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
+        const lastJ = ks.length - 2, tEnd = ts[lastJ]! + (r.n - ks[lastJ]!.m) * r.d, end = at(r.start, tEnd), z0 = note(ks[0]!.z), z1 = note(ks[ks.length - 1]!.z), earlier = wps[wps.length - 1]?.pitch, rest = ps.patternMode === 'hold' && earlier?.mode === 'fixed' && earlier.deg !== l.pitch && ps.gimbalSettleS ? Math.max(GIMBAL_LEG_M, l.geo.speed * ps.gimbalSettleS) : 0, a = approach(r.start, r.dir, ps.turnM, rest, bs), z = at(end, over + ps.turnM);
+        const outOk = ps.turnM > 0 && !blocked(end, z, bs);
+        link(a ?? r.start, z0, l.pitch);
+        if (a) push(a, { ...common, heightM: z0, role: 'runin', cornerM: ps.turnM });
         const single = r.n === 0, legLen = tEnd + over;
         for (let j = 0; j <= lastJ; j++) {
           const from = ts[j]!, to = j === lastJ ? tEnd : ts[j + 1]!, za = note(ks[j]!.z), zb = ks[j + 1]!.z;
-          push(at(r.start, from), { ...common, heightM: za, role: 'capture', cornerM: 0.2, trigger: ps.trigger === 'time' ? { kind: 'time', valueS: single ? Math.ceil(legLen / l.geo.speed) + ps.intervalS : ps.intervalS } : { kind: 'distance', valueM: single ? legLen + 1 : r.d } });
-          const until = j === lastJ ? r.n : ks[j + 1]!.m - 1; for (let i = ks[j]!.m; i <= until; i++) { const t = from + (i - ks[j]!.m) * r.d; shot(at(r.start, t), za + (zb - za) * (to > from ? Math.min(1, (t - from) / (to - from + (j === lastJ ? over : 0))) : 0), l.hdg, l.pitch, pid); }
+          // The capture restarts a little before the next photo place, so the last gap of a split leg is shorter. The leg is flown slower instead of too close in time.
+          const m = j < lastJ ? ks[j + 1]!.m - ks[j]!.m : 0, timed = ps.trigger === 'time', v = m && ps.speed === null ? Math.max(0.1, Math.min(l.geo.speed, Math.floor((timed ? (to - from) / m : r.d - SPLIT_M) / ps.intervalS * 100) / 100)) : l.geo.speed, every = timed && m && v < l.geo.speed ? Math.ceil(((to - from) / m / v + 1e-4) * 1000) / 1000 : ps.intervalS, step = timed && m && v < l.geo.speed ? v * every : r.d;
+          push(at(r.start, from), { ...common, speed: v, heightM: za, role: 'capture', cornerM: 0.2, trigger: timed ? { kind: 'time', valueS: single ? Math.ceil(legLen / l.geo.speed) + ps.intervalS : every } : { kind: 'distance', valueM: single ? legLen + 1 : r.d } });
+          const until = j === lastJ ? r.n : ks[j + 1]!.m - 1; for (let i = ks[j]!.m; i <= until; i++) { const t = from + (i - ks[j]!.m) * step; shot(at(r.start, t), za + (zb - za) * (to > from ? Math.min(1, (t - from) / (to - from + (j === lastJ ? over : 0))) : 0), l.hdg, l.pitch, pid); }
         }
-        push(at(end, over), { ...common, heightM: z1, role: 'runout', cornerM: outOk ? 0.2 : 1, speed: outOk ? l.geo.speed : s.transitSpeed });
+        // The capture leg may run on to the turn when no further photo falls on it; then the waypoint behind the last photo is not needed.
+        const through = outOk && ps.trigger === 'distance' && !single && over + ps.turnM <= THROUGH * r.d && ks[lastJ]!.z === z1; if (through) removed++;
+        if (!through) push(at(end, over), { ...common, heightM: z1, role: 'runout', cornerM: outOk ? 0.2 : 1, speed: outOk ? l.geo.speed : s.transitSpeed });
         if (outOk) push(z, { ...common, heightM: z1, role: 'runout', cornerM: ps.turnM, speed: s.transitSpeed });
       }
     }
-    if (holdFail) issues.push({ code: 'hold-too-short', severity: 'warning', params: { count: holdFail } });
+    if (holdFail) issues.push({ code: 'hold-too-short', severity: 'error', params: { count: holdFail } });
     const cyc = pass.spec.cycles?.some(c => !isConstant(c)), g0 = pass.geo;
-    passes.push({ id: pid, regionId: pass.target.id, purpose: pass.spec.purpose, bearingDeg: pass.spec.bearing, pitchDeg: pass.spec.pitch, photoSpacingM: g0.photoSpacingM, lineSpacingM: pass.lineSpacing, speed: g0.speed, lines, photos: caps.length - before, type: pass.type, heightM: pass.h, minHeightM: pass.hMin, headingDeg: ps.heading === 'fixed' ? ps.headingDeg : null, targetId: pass.target.kind === 'building' ? pass.target.id : null, mode: stop ? 'stop' : items[0]?.kind === 'chain' ? 'chain' : cyc ? ps.patternMode : 'line', ...(pass.spec.cycles ? { cycles: pass.spec.cycles, spacings: pass.spec.cycles.map((_, i) => passGeometry(ps, pass.spec, pass.hMin, i)!.photoSpacingM) } : pass.spec.views ? { cycles: [pass.spec.views.map(v => v.pitch)] } : {}), ...(pass.distanceM ? { distanceM: pass.distanceM } : {}), ...(pass.share !== undefined ? { share: pass.share } : {}) });
+    passes.push({ id: pid, regionId: pass.target.id, purpose: pass.spec.purpose, bearingDeg: pass.spec.bearing, pitchDeg: pass.spec.pitch, photoSpacingM: g0.photoSpacingM, lineSpacingM: pass.lineSpacing, speed: g0.speed, lines, photos: caps.length - before, type: pass.type, heightM: pass.h, minHeightM: pass.hMin, headingDeg: ps.heading === 'fixed' ? ps.headingDeg : null, targetId: pass.target.kind === 'building' ? pass.target.id : null, mode: stop ? 'stop' : items[0]?.kind === 'chain' ? 'chain' : cyc ? ps.patternMode : 'line', ...(pass.spec.cycles ? { cycles: pass.spec.cycles, spacings: pass.spec.cycles.map((_, i) => passGeometry(ps, pass.spec, pass.hMin, i)!.photoSpacingM), speeds: pass.spec.cycles.map((_, i) => passGeometry(ps, pass.spec, pass.hMin, i)!.speed) } : pass.spec.views ? { cycles: [pass.spec.views.map(v => v.pitch)] } : {}), ...(pass.distanceM ? { distanceM: pass.distanceM } : {}), ...(pass.share !== undefined ? { share: pass.share } : {}) });
   });
   if (!wps.length) return { mission: null, issues: [...issues, { code: 'nothing-to-capture', severity: 'error' }] };
   if (home) link(home, wps[wps.length - 1]!.heightM, wps[wps.length - 1]!.pitch.mode === 'fixed' ? (wps[wps.length - 1]!.pitch as { deg: number }).deg : -90, 'return');
-  const mission: Mission = { type: s.type, origin: 'auto', path: straight ? 'straight' : 'curved', waypoints: wps, captures: caps, passes, lostCaptureM: lost, settingsKey: settingsKey(p), gridBearingDeg: b };
+  const mission: Mission = { type: s.type, origin: 'auto', path: straight ? 'straight' : 'curved', waypoints: wps, captures: caps, passes, lostCaptureM: lost, settingsKey: settingsKey(p), gridBearingDeg: b, ...(removed ? { savedWaypoints: removed } : {}) };
   if (!opt.flat) {
     if (s.altitudeMode === 'profile') applyProfile(p, f, mission, pos);
     if (e.hasTerrain) { const n = clearTransits(p, f, wps, pos, home, () => `w${++id}`); if (n) issues.push({ code: 'terrain-waypoints', severity: 'info', params: { count: n } }); }
     const moved = spread(wps, pos, caps, f, (a, b, alt) => !!blocked(a, b, getBs(alt))); if (moved) issues.push({ code: 'leg-spread', severity: 'info', params: { count: moved, distance: MIN_LEG_M } });
     // A leg that must give one photo stays shorter than its interval, also where its end had to move.
     wps.forEach((w, i) => { if (once.has(w.id) && w.trigger.kind === 'distance' && i + 1 < wps.length) w.trigger = { kind: 'distance', valueM: Math.max(w.trigger.valueM, Math.ceil(dist(pos[i]!, pos[i + 1]!) + 1)) }; });
-    const slow = limitClimb(wps, pos); if (slow.length) issues.push({ code: 'climb-limits-speed', severity: 'info', params: { count: slow.length }, waypoints: slow });
+    limitGimbal(wps, pos, s.gimbalRate); if (!straight) limitTransitions(wps, pos, new Map(seq.map((x, k) => [`p${k + 1}`, x.pass]))); const slow = limitClimb(wps, pos); if (slow.length) issues.push({ code: 'climb-limits-speed', severity: 'info', params: { count: slow.length }, waypoints: slow });
     if (residual > 0.5) issues.push({ code: 'terrain-residual', severity: 'warning', params: { height: Math.round(residual * 10) / 10 } });
   }
   const turns = straight ? null : fitCorners(wps, pos, (e, i) => !!envelopeBlocked(e, getBs(Math.min(...[i - 1, i, i + 1].map(k => wps[k]!.heightM)))));
@@ -414,7 +430,7 @@ function clearTransits(p: Project, f: Frame, wps: Waypoint[], pos: XY[], home: X
 const MIN_LEG_M = 0.65;
 /** Removes connecting waypoints that lie almost on their neighbour, and moves a photo stop away from the one before it. Returns the number of moved stops. */
 function spread(wps: Waypoint[], pos: XY[], caps: CaptureEvent[], f: Frame, closed: (a: XY, b: XY, alt: number) => boolean): number {
-  const spare = (i: number) => { const w = wps[i]!, a = pos[i - 1], c = pos[i + 1]; return (w.passId === null || w.role === 'runout' && wps[i - 1]?.role === 'runout') && w.trigger.kind === 'none' && !w.actions.length && (!a || !c || !closed(a, c, Math.min(wps[i - 1]!.heightM, w.heightM, wps[i + 1]!.heightM))); }; let moved = 0;
+  const spare = (i: number) => { const w = wps[i]!, a = pos[i - 1], c = pos[i + 1]; return (w.passId === null || w.role === 'runout' && wps[i - 1]?.role === 'runout' || w.role === 'runin' && wps[i - 1]?.role === 'runout') && w.trigger.kind === 'none' && !w.actions.length && (!a || !c || !closed(a, c, Math.min(wps[i - 1]!.heightM, w.heightM, wps[i + 1]!.heightM))); }; let moved = 0;
   for (let i = 0; i < wps.length - 1; i++) {
     const a = wps[i]!, b = wps[i + 1]!, L = dist(pos[i]!, pos[i + 1]!); if (Math.hypot(L, b.heightM - a.heightM) >= MIN_LEG_M) continue;
     const drop = spare(i + 1) ? i + 1 : spare(i) ? i : -1; if (drop >= 0) { wps.splice(drop, 1); pos.splice(drop, 1); i = Math.max(-1, i - 2); continue; }
@@ -430,6 +446,24 @@ function spread(wps: Waypoint[], pos: XY[], caps: CaptureEvent[], f: Frame, clos
     const old = b.at; b.at = f.ll(to); pos[i + 1] = to; for (const c of caps) if (c.passId === b.passId && c.at.lat === old.lat && c.at.lon === old.lon && c.heightM === b.heightM) c.at = b.at; moved++;
   }
   return moved;
+}
+/** Slows connecting legs on which the gimbal has to turn faster than the planning rate. */
+function limitGimbal(wps: Waypoint[], pos: XY[], rate: number) {
+  for (let i = 0; i < wps.length - 1; i++) { const a = wps[i]!, b = wps[i + 1]!; if (a.trigger.kind !== 'none' || a.actions.length || b.actions.length || a.pitch.mode !== 'fixed' || b.pitch.mode !== 'fixed') continue; const v = dist(pos[i]!, pos[i + 1]!) * rate / Math.max(1e-6, Math.abs(a.pitch.deg - b.pitch.deg)); if (v < a.speed && v > 0) a.speed = Math.max(0.1, Math.floor(v * 100) / 100); }
+}
+/** Slows the way from one line to the next when it would bring two photos closer together than the interval, or leave the gimbal no time to settle. */
+function limitTransitions(wps: Waypoint[], pos: XY[], passes: Map<string, PreparedPass>) {
+  const T = (i: number) => dist(pos[i]!, pos[i + 1]!) / wps[i]!.speed, slow = (from: number, to: number, want: number) => { let have = 0; for (let i = from; i < to; i++) have += T(i); if (have > 1e-6 && have < want) for (let i = from; i < to; i++) wps[i]!.speed = Math.max(0.1, Math.floor(wps[i]!.speed * have / want * 100) / 100); };
+  let last = -1; const shots = (i: number) => { const w = wps[i]!, L = dist(pos[i]!, pos[i + 1]!), step = w.trigger.kind === 'distance' ? w.trigger.valueM : w.trigger.kind === 'time' ? w.trigger.valueS * w.speed : Infinity; return (L - Math.floor((L + 1e-3) / step) * step) / w.speed; };
+  for (let j = 0; j < wps.length - 1; j++) {
+    const w = wps[j]!; if (w.trigger.kind === 'none') continue; const s = passes.get(w.passId ?? '')?.s; if (!s) { last = j; continue; }
+    if (last >= 0 && last < j - 1) {
+      let k = j; while (k > last + 1 && wps[k - 1]!.pitch.mode === 'fixed' && w.pitch.mode === 'fixed' && Math.abs((wps[k - 1]!.pitch as { deg: number }).deg - w.pitch.deg) < 0.5) k--;
+      const moved = k > last + 1 || wps[last]!.pitch.mode === 'fixed' && w.pitch.mode === 'fixed' && (wps[last]!.pitch as { deg: number }).deg !== w.pitch.deg; if (moved && k < j && s.patternMode === 'hold') slow(k, j, s.gimbalSettleS);
+      slow(last + 1, j, s.intervalS - shots(last));
+    }
+    last = j;
+  }
 }
 /** Slows legs whose climb or descent would exceed the planning rates (3 m/s up, 2 m/s down; published limits are 4 and 3). */
 function limitClimb(wps: Waypoint[], pos: XY[]): number[] {
