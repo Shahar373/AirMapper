@@ -1,0 +1,22 @@
+{
+  "about": "Random missions that failed before a fix. Each seed is the smallest description of the case. They must stay free of timing violations and of legs that Litchi refuses.",
+  "random": [
+    { "seed": 10381809, "was": "run-out waypoint 0.4 m behind another one" }
+  ],
+  "wide": [
+    { "seed": 155941481, "was": "run-in removed next to a run-out, gimbal had no time to settle" },
+    { "seed": 681262145, "was": "run-in removed next to a run-out, gimbal had no time to settle" },
+    { "seed": 22830922, "was": "run-in removed next to a run-out, gimbal had no time to settle" },
+    { "seed": 427189591, "was": "run-in removed next to a run-out, gimbal had no time to settle" },
+    { "seed": 909780823, "was": "run-out 0.04 m before the next capture leg" },
+    { "seed": 819190238, "was": "run-out 0.36 m before the next capture leg" },
+    { "seed": 1198623405, "was": "0.52 m leg for a line with one photo" },
+    { "seed": 2185484772, "was": "gimbal had to turn on the spot between two passes, next to a barrier" },
+    { "seed": 67100283, "was": "two photos closer in time than the interval after joining legs" },
+    { "seed": 348821293, "was": "two photos closer in time than the interval after joining legs" }
+  ],
+  "reported": [
+    { "seed": 446773914, "error": "pass-infeasible", "was": "roof with a manual speed and a time trigger lost overlap with a warning only" },
+    { "seed": 643559705, "error": "pass-infeasible", "was": "roof with a manual speed and a time trigger lost overlap with a warning only" }
+  ]
+}

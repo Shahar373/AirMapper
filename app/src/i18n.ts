@@ -695,6 +695,8 @@ const D: Record<string, Pair> = {
   'calc-stopped': ['החישוב נעצר. המספרים אינם מעודכנים', 'Calculation stopped. The numbers are out of date'],
   'calc-failed': ['החישוב נכשל: {error}', 'The calculation failed: {error}'],
   'ex-wait': ['אפשר לייצא רק אחרי שהחישוב מסתיים', 'Export is possible only after the calculation ends'],
+  // Phase 4: pass checks
+  'i-pass-infeasible': ['במעבר מעל "{name}" ההגדרות אינן מתאימות זו לזו: {check} הוא {value} והגבול הוא {limit}, במהירות {speed} מ׳/ש׳. אפשר להסיר את המהירות הידנית, להאט או להגדיל את הזמן בין התמונות.', 'On the pass over "{name}" the settings do not fit together: {check} is {value} and the limit is {limit}, at {speed} m/s. Remove the manual speed, fly slower, or change the interval.'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

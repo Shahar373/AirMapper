@@ -1,0 +1,3783 @@
+{
+ "format": "airmapper-project",
+ "schemaVersion": 2,
+ "appVersion": "0.9.0",
+ "name": "Example – Alternating pitch (experimental)",
+ "notes": "EXAMPLE ONLY - open sea coordinates, do not fly. דוגמה בלבד: הקואורדינטות בלב ים, אין לטוס.",
+ "createdAt": "2026-01-01T00:00:00.000Z",
+ "modifiedAt": "2026-01-01T00:00:00.000Z",
+ "aircraft": "mavic-air-2",
+ "takeoff": {
+  "at": {
+   "lat": 32.19986473109757,
+   "lon": 34.39984091225716
+  },
+  "ground": {
+   "valueM": null,
+   "reference": "orthometric",
+   "datum": null,
+   "source": "unknown",
+   "uncertaintyM": null
+  }
+ },
+ "terrain": [],
+ "layers": [],
+ "fieldTests": [],
+ "areas": [
+  {
+   "id": "area1",
+   "kind": "region",
+   "name": "Site",
+   "ring": [
+    {
+     "lat": 32.2,
+     "lon": 34.4
+    },
+    {
+     "lat": 32.19999999639744,
+     "lon": 34.4009545278694
+    },
+    {
+     "lat": 32.20063125077014,
+     "lon": 34.40095453446028
+    },
+    {
+     "lat": 32.20063125437272,
+     "lon": 34.4
+    }
+   ],
+   "holes": [],
+   "ground": {
+    "valueM": null,
+    "reference": "takeoff",
+    "datum": null,
+    "source": "unknown",
+    "uncertaintyM": null
+   }
+  }
+ ],
+ "pois": [],
+ "settings": {
+  "type": "altpitch",
+  "camera": "12MP",
+  "preset": "standard",
+  "planBy": "height",
+  "heightM": 50,
+  "gsdCm": 1.8,
+  "maxHeightM": 50,
+  "maxGsdCm": null,
+  "frontOverlap": 0.8,
+  "sideOverlap": 0.7,
+  "obliquePitch": -60,
+  "doublePitch": -75,
+  "sparsePitch": -60,
+  "sparseLineSpacingM": 45,
+  "sparseFrontOverlap": 0.7,
+  "execution": "continuous",
+  "trigger": "distance",
+  "intervalS": 3,
+  "speed": null,
+  "shutterInv": 1000,
+  "maxBlurPx": 0.5,
+  "bearing": null,
+  "entry": "auto",
+  "oneWay": false,
+  "marginM": 0,
+  "turnM": 5,
+  "heading": "course",
+  "headingDeg": 0,
+  "transitSpeed": 8,
+  "settleS": 2,
+  "cameraDelayS": 1,
+  "noFlyMarginM": 5,
+  "obstacleMarginM": 10,
+  "horizontalUncertaintyM": 1.5,
+  "maxRelativeM": null,
+  "maxAmslM": null,
+  "optimizeFor": "energy",
+  "altitudeMode": "region",
+  "terrainToleranceM": 2,
+  "profile": [],
+  "secondPitch": -60,
+  "ratio": 1,
+  "triplePitches": [
+   -90,
+   -65,
+   -45
+  ],
+  "stopPitches": [
+   -90,
+   -60
+  ],
+  "stopYaws": [
+   0
+  ],
+  "customPattern": "-90 -90 -60 / -90",
+  "patternMode": "legstart",
+  "gimbalRate": 60,
+  "gimbalSettleS": 0.3,
+  "triggerLatencyS": 0.3,
+  "selectiveBufferM": 15,
+  "facadeTarget": 0.9,
+  "targetId": null,
+  "standoffM": null,
+  "facadeGsdCm": 0.8,
+  "facadeFront": 0.75,
+  "facadeSide": 0.6,
+  "levels": null,
+  "lowestM": 8,
+  "facadePitch": -15,
+  "facades": null,
+  "roofHeightM": null,
+  "corridorMinLines": 2
+ },
+ "battery": {
+  "capacityWh": 40.42,
+  "healthPct": 100,
+  "startPct": 100,
+  "reservePct": 30,
+  "factor": 1,
+  "conservativeFactor": 1.45,
+  "records": [],
+  "calibrated": null,
+  "windSpeed": 0,
+  "windFromDeg": 0,
+  "takeoffLandingS": 20
+ },
+ "returnHome": {
+  "rthAltitudeM": null,
+  "rthSpeed": 8
+ },
+ "mission": {
+  "type": "altpitch",
+  "origin": "auto",
+  "path": "curved",
+  "waypoints": [
+   {
+    "id": "w1",
+    "at": {
+     "lat": 32.19995400866756,
+     "lon": 34.3999999988215
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runin",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w2",
+    "at": {
+     "lat": 32.19999909826804,
+     "lon": 34.39999999889996
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w3",
+    "at": {
+     "lat": 32.200047795036184,
+     "lon": 34.399999998984704
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w4",
+    "at": {
+     "lat": 32.20009649180396,
+     "lon": 34.39999999906943
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w5",
+    "at": {
+     "lat": 32.20014518857135,
+     "lon": 34.399999999154176
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w6",
+    "at": {
+     "lat": 32.20019388533837,
+     "lon": 34.399999999238915
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w7",
+    "at": {
+     "lat": 32.20024258210503,
+     "lon": 34.399999999323654
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w8",
+    "at": {
+     "lat": 32.20029127887128,
+     "lon": 34.399999999408394
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w9",
+    "at": {
+     "lat": 32.200339975637185,
+     "lon": 34.39999999949313
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w10",
+    "at": {
+     "lat": 32.20038867240271,
+     "lon": 34.39999999957787
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w11",
+    "at": {
+     "lat": 32.20043736916785,
+     "lon": 34.399999999662604
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w12",
+    "at": {
+     "lat": 32.200486065932616,
+     "lon": 34.399999999747344
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w13",
+    "at": {
+     "lat": 32.20053476269702,
+     "lon": 34.39999999983209
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w14",
+    "at": {
+     "lat": 32.20058345946104,
+     "lon": 34.39999999991683
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w15",
+    "at": {
+     "lat": 32.200632156224685,
+     "lon": 34.40000000000156
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 2
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w16",
+    "at": {
+     "lat": 32.20064117414384,
+     "lon": 34.400000000017265
+    },
+    "heightRef": "takeoff",
+    "speed": 8,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runout",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w17",
+    "at": {
+     "lat": 32.20067724561617,
+     "lon": 34.400190907287815
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 2.25,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runin",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w18",
+    "at": {
+     "lat": 32.20063215602053,
+     "lon": 34.400190907115196
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w19",
+    "at": {
+     "lat": 32.20058345925689,
+     "lon": 34.40019090692877
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w20",
+    "at": {
+     "lat": 32.200534762492865,
+     "lon": 34.40019090674234
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w21",
+    "at": {
+     "lat": 32.20048606572848,
+     "lon": 34.40019090655591
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w22",
+    "at": {
+     "lat": 32.200437368963705,
+     "lon": 34.40019090636949
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w23",
+    "at": {
+     "lat": 32.20038867219856,
+     "lon": 34.400190906183056
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w24",
+    "at": {
+     "lat": 32.20033997543304,
+     "lon": 34.40019090599663
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w25",
+    "at": {
+     "lat": 32.200291278667144,
+     "lon": 34.400190905810206
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w26",
+    "at": {
+     "lat": 32.20024258190087,
+     "lon": 34.40019090562377
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w27",
+    "at": {
+     "lat": 32.200193885134226,
+     "lon": 34.40019090543734
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w28",
+    "at": {
+     "lat": 32.20014518836721,
+     "lon": 34.40019090525092
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w29",
+    "at": {
+     "lat": 32.2000964915998,
+     "lon": 34.40019090506449
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w30",
+    "at": {
+     "lat": 32.200047794832045,
+     "lon": 34.40019090487807
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w31",
+    "at": {
+     "lat": 32.1999990980639,
+     "lon": 34.400190904691655
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 2
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w32",
+    "at": {
+     "lat": 32.199990080143834,
+     "lon": 34.40019090465712
+    },
+    "heightRef": "takeoff",
+    "speed": 8,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runout",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w33",
+    "at": {
+     "lat": 32.19995400803111,
+     "lon": 34.400381810216565
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 2.25,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runin",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w34",
+    "at": {
+     "lat": 32.199999097631576,
+     "lon": 34.40038181048333
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w35",
+    "at": {
+     "lat": 32.20004779439973,
+     "lon": 34.40038181077144
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w36",
+    "at": {
+     "lat": 32.20009649116751,
+     "lon": 34.40038181105955
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w37",
+    "at": {
+     "lat": 32.2001451879349,
+     "lon": 34.400381811347664
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w38",
+    "at": {
+     "lat": 32.20019388470192,
+     "lon": 34.40038181163578
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w39",
+    "at": {
+     "lat": 32.200242581468565,
+     "lon": 34.40038181192391
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w40",
+    "at": {
+     "lat": 32.200291278234836,
+     "lon": 34.40038181221202
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w41",
+    "at": {
+     "lat": 32.20033997500073,
+     "lon": 34.40038181250013
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w42",
+    "at": {
+     "lat": 32.20038867176625,
+     "lon": 34.40038181278824
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w43",
+    "at": {
+     "lat": 32.2004373685314,
+     "lon": 34.400381813076365
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w44",
+    "at": {
+     "lat": 32.20048606529616,
+     "lon": 34.400381813364476
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w45",
+    "at": {
+     "lat": 32.20053476206056,
+     "lon": 34.400381813652594
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w46",
+    "at": {
+     "lat": 32.200583458824575,
+     "lon": 34.40038181394071
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w47",
+    "at": {
+     "lat": 32.200632155588224,
+     "lon": 34.40038181422883
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 2
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w48",
+    "at": {
+     "lat": 32.20064117350738,
+     "lon": 34.40038181428219
+    },
+    "heightRef": "takeoff",
+    "speed": 8,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runout",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w49",
+    "at": {
+     "lat": 32.200677244463336,
+     "lon": 34.400572721703405
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 2.25,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runin",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w50",
+    "at": {
+     "lat": 32.2006321548677,
+     "lon": 34.40057272134246
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w51",
+    "at": {
+     "lat": 32.20058345810405,
+     "lon": 34.40057272095265
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w52",
+    "at": {
+     "lat": 32.20053476134004,
+     "lon": 34.40057272056285
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w53",
+    "at": {
+     "lat": 32.20048606457565,
+     "lon": 34.40057272017304
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w54",
+    "at": {
+     "lat": 32.200437367810885,
+     "lon": 34.400572719783234
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w55",
+    "at": {
+     "lat": 32.20038867104573,
+     "lon": 34.40057271939343
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w56",
+    "at": {
+     "lat": 32.20033997428022,
+     "lon": 34.40057271900363
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w57",
+    "at": {
+     "lat": 32.20029127751432,
+     "lon": 34.40057271861383
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w58",
+    "at": {
+     "lat": 32.20024258074805,
+     "lon": 34.400572718224026
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w59",
+    "at": {
+     "lat": 32.200193883981406,
+     "lon": 34.40057271783422
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w60",
+    "at": {
+     "lat": 32.200145187214396,
+     "lon": 34.40057271744443
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w61",
+    "at": {
+     "lat": 32.200096490446995,
+     "lon": 34.40057271705462
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w62",
+    "at": {
+     "lat": 32.20004779367922,
+     "lon": 34.400572716664826
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w63",
+    "at": {
+     "lat": 32.19999909691107,
+     "lon": 34.40057271627503
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 2
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w64",
+    "at": {
+     "lat": 32.19999007899101,
+     "lon": 34.400572716202845
+    },
+    "heightRef": "takeoff",
+    "speed": 8,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runout",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w65",
+    "at": {
+     "lat": 32.19995400630188,
+     "lon": 34.40076362161164
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 2.25,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runin",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w66",
+    "at": {
+     "lat": 32.19999909590236,
+     "lon": 34.40076362206673
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w67",
+    "at": {
+     "lat": 32.2000477926705,
+     "lon": 34.4007636225582
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w68",
+    "at": {
+     "lat": 32.20009648943827,
+     "lon": 34.40076362304969
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w69",
+    "at": {
+     "lat": 32.20014518620567,
+     "lon": 34.40076362354118
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w70",
+    "at": {
+     "lat": 32.200193882972684,
+     "lon": 34.40076362403267
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w71",
+    "at": {
+     "lat": 32.200242579739324,
+     "lon": 34.40076362452415
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w72",
+    "at": {
+     "lat": 32.2002912765056,
+     "lon": 34.40076362501565
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w73",
+    "at": {
+     "lat": 32.2003399732715,
+     "lon": 34.40076362550713
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w74",
+    "at": {
+     "lat": 32.20038867003701,
+     "lon": 34.40076362599863
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w75",
+    "at": {
+     "lat": 32.200437366802156,
+     "lon": 34.40076362649011
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w76",
+    "at": {
+     "lat": 32.20048606356693,
+     "lon": 34.400763626981615
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w77",
+    "at": {
+     "lat": 32.200534760331315,
+     "lon": 34.400763627473104
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w78",
+    "at": {
+     "lat": 32.200583457095334,
+     "lon": 34.40076362796461
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w79",
+    "at": {
+     "lat": 32.20063215385898,
+     "lon": 34.40076362845611
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 2
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w80",
+    "at": {
+     "lat": 32.20064117177813,
+     "lon": 34.400763628547125
+    },
+    "heightRef": "takeoff",
+    "speed": 8,
+    "heading": {
+     "mode": "fixed",
+     "deg": 0
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runout",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w81",
+    "at": {
+     "lat": 32.20067724209763,
+     "lon": 34.400954536118995
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 2.25,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runin",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w82",
+    "at": {
+     "lat": 32.200632152502,
+     "lon": 34.40095453556974
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w83",
+    "at": {
+     "lat": 32.20058345573836,
+     "lon": 34.40095453497655
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w84",
+    "at": {
+     "lat": 32.20053475897434,
+     "lon": 34.40095453438337
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w85",
+    "at": {
+     "lat": 32.20048606220995,
+     "lon": 34.40095453379018
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w86",
+    "at": {
+     "lat": 32.20043736544518,
+     "lon": 34.400954533197
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w87",
+    "at": {
+     "lat": 32.200388668680034,
+     "lon": 34.40095453260381
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w88",
+    "at": {
+     "lat": 32.20033997191453,
+     "lon": 34.40095453201064
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w89",
+    "at": {
+     "lat": 32.20029127514863,
+     "lon": 34.40095453141746
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w90",
+    "at": {
+     "lat": 32.200242578382365,
+     "lon": 34.400954530824286
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w91",
+    "at": {
+     "lat": 32.20019388161572,
+     "lon": 34.400954530231104
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w92",
+    "at": {
+     "lat": 32.2001451848487,
+     "lon": 34.400954529637936
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w93",
+    "at": {
+     "lat": 32.20009648808131,
+     "lon": 34.40095452904475
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w94",
+    "at": {
+     "lat": 32.200047791313544,
+     "lon": 34.40095452845159
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -90
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 7
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w95",
+    "at": {
+     "lat": 32.19999909454539,
+     "lon": 34.40095452785841
+    },
+    "heightRef": "takeoff",
+    "speed": 1.54,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0.2,
+    "trigger": {
+     "kind": "distance",
+     "valueM": 2
+    },
+    "actions": [],
+    "role": "capture",
+    "passId": "p1",
+    "heightM": 50
+   },
+   {
+    "id": "w96",
+    "at": {
+     "lat": 32.199990076625326,
+     "lon": 34.400954527748574
+    },
+    "heightRef": "takeoff",
+    "speed": 8,
+    "heading": {
+     "mode": "fixed",
+     "deg": 180
+    },
+    "pitch": {
+     "mode": "fixed",
+     "deg": -60
+    },
+    "poiId": null,
+    "cornerM": 0,
+    "trigger": {
+     "kind": "none"
+    },
+    "actions": [],
+    "role": "runout",
+    "passId": "p1",
+    "heightM": 50
+   }
+  ],
+  "captures": [
+   {
+    "id": "c1",
+    "at": {
+     "lat": 32.19999909826804,
+     "lon": 34.39999999889996
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c2",
+    "at": {
+     "lat": 32.200047795036184,
+     "lon": 34.399999998984704
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c3",
+    "at": {
+     "lat": 32.20009649180396,
+     "lon": 34.39999999906943
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c4",
+    "at": {
+     "lat": 32.20014518857135,
+     "lon": 34.399999999154176
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c5",
+    "at": {
+     "lat": 32.20019388533837,
+     "lon": 34.399999999238915
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c6",
+    "at": {
+     "lat": 32.20024258210503,
+     "lon": 34.399999999323654
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c7",
+    "at": {
+     "lat": 32.20029127887128,
+     "lon": 34.399999999408394
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c8",
+    "at": {
+     "lat": 32.200339975637185,
+     "lon": 34.39999999949313
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c9",
+    "at": {
+     "lat": 32.20038867240271,
+     "lon": 34.39999999957787
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c10",
+    "at": {
+     "lat": 32.20043736916785,
+     "lon": 34.399999999662604
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c11",
+    "at": {
+     "lat": 32.200486065932616,
+     "lon": 34.399999999747344
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c12",
+    "at": {
+     "lat": 32.20053476269702,
+     "lon": 34.39999999983209
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c13",
+    "at": {
+     "lat": 32.20058345946104,
+     "lon": 34.39999999991683
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c14",
+    "at": {
+     "lat": 32.200632156224685,
+     "lon": 34.40000000000156
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c15",
+    "at": {
+     "lat": 32.20063215602053,
+     "lon": 34.400190907115196
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c16",
+    "at": {
+     "lat": 32.20058345925689,
+     "lon": 34.40019090692877
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c17",
+    "at": {
+     "lat": 32.200534762492865,
+     "lon": 34.40019090674234
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c18",
+    "at": {
+     "lat": 32.20048606572848,
+     "lon": 34.40019090655591
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c19",
+    "at": {
+     "lat": 32.200437368963705,
+     "lon": 34.40019090636949
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c20",
+    "at": {
+     "lat": 32.20038867219856,
+     "lon": 34.400190906183056
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c21",
+    "at": {
+     "lat": 32.20033997543304,
+     "lon": 34.40019090599663
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c22",
+    "at": {
+     "lat": 32.200291278667144,
+     "lon": 34.400190905810206
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c23",
+    "at": {
+     "lat": 32.20024258190087,
+     "lon": 34.40019090562377
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c24",
+    "at": {
+     "lat": 32.200193885134226,
+     "lon": 34.40019090543734
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c25",
+    "at": {
+     "lat": 32.20014518836721,
+     "lon": 34.40019090525092
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c26",
+    "at": {
+     "lat": 32.2000964915998,
+     "lon": 34.40019090506449
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c27",
+    "at": {
+     "lat": 32.200047794832045,
+     "lon": 34.40019090487807
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c28",
+    "at": {
+     "lat": 32.1999990980639,
+     "lon": 34.400190904691655
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c29",
+    "at": {
+     "lat": 32.199999097631576,
+     "lon": 34.40038181048333
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c30",
+    "at": {
+     "lat": 32.20004779439973,
+     "lon": 34.40038181077144
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c31",
+    "at": {
+     "lat": 32.20009649116751,
+     "lon": 34.40038181105955
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c32",
+    "at": {
+     "lat": 32.2001451879349,
+     "lon": 34.400381811347664
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c33",
+    "at": {
+     "lat": 32.20019388470192,
+     "lon": 34.40038181163578
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c34",
+    "at": {
+     "lat": 32.200242581468565,
+     "lon": 34.40038181192391
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c35",
+    "at": {
+     "lat": 32.200291278234836,
+     "lon": 34.40038181221202
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c36",
+    "at": {
+     "lat": 32.20033997500073,
+     "lon": 34.40038181250013
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c37",
+    "at": {
+     "lat": 32.20038867176625,
+     "lon": 34.40038181278824
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c38",
+    "at": {
+     "lat": 32.2004373685314,
+     "lon": 34.400381813076365
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c39",
+    "at": {
+     "lat": 32.20048606529616,
+     "lon": 34.400381813364476
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c40",
+    "at": {
+     "lat": 32.20053476206056,
+     "lon": 34.400381813652594
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c41",
+    "at": {
+     "lat": 32.200583458824575,
+     "lon": 34.40038181394071
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c42",
+    "at": {
+     "lat": 32.200632155588224,
+     "lon": 34.40038181422883
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c43",
+    "at": {
+     "lat": 32.2006321548677,
+     "lon": 34.40057272134246
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c44",
+    "at": {
+     "lat": 32.20058345810405,
+     "lon": 34.40057272095265
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c45",
+    "at": {
+     "lat": 32.20053476134004,
+     "lon": 34.40057272056285
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c46",
+    "at": {
+     "lat": 32.20048606457565,
+     "lon": 34.40057272017304
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c47",
+    "at": {
+     "lat": 32.200437367810885,
+     "lon": 34.400572719783234
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c48",
+    "at": {
+     "lat": 32.20038867104573,
+     "lon": 34.40057271939343
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c49",
+    "at": {
+     "lat": 32.20033997428022,
+     "lon": 34.40057271900363
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c50",
+    "at": {
+     "lat": 32.20029127751432,
+     "lon": 34.40057271861383
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c51",
+    "at": {
+     "lat": 32.20024258074805,
+     "lon": 34.400572718224026
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c52",
+    "at": {
+     "lat": 32.200193883981406,
+     "lon": 34.40057271783422
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c53",
+    "at": {
+     "lat": 32.200145187214396,
+     "lon": 34.40057271744443
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c54",
+    "at": {
+     "lat": 32.200096490446995,
+     "lon": 34.40057271705462
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c55",
+    "at": {
+     "lat": 32.20004779367922,
+     "lon": 34.400572716664826
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c56",
+    "at": {
+     "lat": 32.19999909691107,
+     "lon": 34.40057271627503
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c57",
+    "at": {
+     "lat": 32.19999909590236,
+     "lon": 34.40076362206673
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c58",
+    "at": {
+     "lat": 32.2000477926705,
+     "lon": 34.4007636225582
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c59",
+    "at": {
+     "lat": 32.20009648943827,
+     "lon": 34.40076362304969
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c60",
+    "at": {
+     "lat": 32.20014518620567,
+     "lon": 34.40076362354118
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c61",
+    "at": {
+     "lat": 32.200193882972684,
+     "lon": 34.40076362403267
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c62",
+    "at": {
+     "lat": 32.200242579739324,
+     "lon": 34.40076362452415
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c63",
+    "at": {
+     "lat": 32.2002912765056,
+     "lon": 34.40076362501565
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c64",
+    "at": {
+     "lat": 32.2003399732715,
+     "lon": 34.40076362550713
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c65",
+    "at": {
+     "lat": 32.20038867003701,
+     "lon": 34.40076362599863
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c66",
+    "at": {
+     "lat": 32.200437366802156,
+     "lon": 34.40076362649011
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c67",
+    "at": {
+     "lat": 32.20048606356693,
+     "lon": 34.400763626981615
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c68",
+    "at": {
+     "lat": 32.200534760331315,
+     "lon": 34.400763627473104
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c69",
+    "at": {
+     "lat": 32.200583457095334,
+     "lon": 34.40076362796461
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c70",
+    "at": {
+     "lat": 32.20063215385898,
+     "lon": 34.40076362845611
+    },
+    "heightM": 50,
+    "headingDeg": 0,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c71",
+    "at": {
+     "lat": 32.200632152502,
+     "lon": 34.40095453556974
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c72",
+    "at": {
+     "lat": 32.20058345573836,
+     "lon": 34.40095453497655
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c73",
+    "at": {
+     "lat": 32.20053475897434,
+     "lon": 34.40095453438337
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c74",
+    "at": {
+     "lat": 32.20048606220995,
+     "lon": 34.40095453379018
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c75",
+    "at": {
+     "lat": 32.20043736544518,
+     "lon": 34.400954533197
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c76",
+    "at": {
+     "lat": 32.200388668680034,
+     "lon": 34.40095453260381
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c77",
+    "at": {
+     "lat": 32.20033997191453,
+     "lon": 34.40095453201064
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c78",
+    "at": {
+     "lat": 32.20029127514863,
+     "lon": 34.40095453141746
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c79",
+    "at": {
+     "lat": 32.200242578382365,
+     "lon": 34.400954530824286
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c80",
+    "at": {
+     "lat": 32.20019388161572,
+     "lon": 34.400954530231104
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c81",
+    "at": {
+     "lat": 32.2001451848487,
+     "lon": 34.400954529637936
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c82",
+    "at": {
+     "lat": 32.20009648808131,
+     "lon": 34.40095452904475
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   },
+   {
+    "id": "c83",
+    "at": {
+     "lat": 32.200047791313544,
+     "lon": 34.40095452845159
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -90,
+    "purpose": "nadir",
+    "passId": "p1"
+   },
+   {
+    "id": "c84",
+    "at": {
+     "lat": 32.19999909454539,
+     "lon": 34.40095452785841
+    },
+    "heightM": 50,
+    "headingDeg": 180,
+    "pitchDeg": -60,
+    "purpose": "oblique",
+    "passId": "p1"
+   }
+  ],
+  "passes": [
+   {
+    "id": "p1",
+    "regionId": "area1",
+    "purpose": "nadir",
+    "bearingDeg": 0,
+    "pitchDeg": -90,
+    "photoSpacingM": 5.4,
+    "lineSpacingM": 18.00002071394011,
+    "speed": 1.54,
+    "lines": 6,
+    "photos": 84,
+    "type": "altpitch",
+    "heightM": 50,
+    "minHeightM": 50,
+    "headingDeg": null,
+    "targetId": null,
+    "mode": "legstart",
+    "cycles": [
+     [
+      -90,
+      -60
+     ]
+    ],
+    "spacings": [
+     5.4
+    ]
+   }
+  ],
+  "lostCaptureM": 0,
+  "settingsKey": "[{\"type\":\"altpitch\",\"camera\":\"12MP\",\"preset\":\"standard\",\"planBy\":\"height\",\"heightM\":50,\"gsdCm\":1.8,\"maxHeightM\":50,\"maxGsdCm\":null,\"frontOverlap\":0.8,\"sideOverlap\":0.7,\"obliquePitch\":-60,\"doublePitch\":-75,\"sparsePitch\":-60,\"sparseLineSpacingM\":45,\"sparseFrontOverlap\":0.7,\"execution\":\"continuous\",\"trigger\":\"distance\",\"intervalS\":3,\"speed\":null,\"shutterInv\":1000,\"maxBlurPx\":0.5,\"bearing\":null,\"entry\":\"auto\",\"oneWay\":false,\"marginM\":0,\"turnM\":5,\"heading\":\"course\",\"headingDeg\":0,\"transitSpeed\":8,\"settleS\":2,\"cameraDelayS\":1,\"noFlyMarginM\":5,\"obstacleMarginM\":10,\"horizontalUncertaintyM\":1.5,\"maxRelativeM\":null,\"maxAmslM\":null,\"optimizeFor\":\"energy\",\"altitudeMode\":\"region\",\"terrainToleranceM\":2,\"profile\":[],\"secondPitch\":-60,\"ratio\":1,\"triplePitches\":[-90,-65,-45],\"stopPitches\":[-90,-60],\"stopYaws\":[0],\"customPattern\":\"-90 -90 -60 / -90\",\"patternMode\":\"legstart\",\"gimbalRate\":60,\"gimbalSettleS\":0.3,\"triggerLatencyS\":0.3,\"selectiveBufferM\":15,\"facadeTarget\":0.9,\"targetId\":null,\"standoffM\":null,\"facadeGsdCm\":0.8,\"facadeFront\":0.75,\"facadeSide\":0.6,\"levels\":null,\"lowestM\":8,\"facadePitch\":-15,\"facades\":null,\"roofHeightM\":null,\"corridorMinLines\":2},{\"at\":{\"lat\":32.19986473109757,\"lon\":34.39984091225716},\"ground\":{\"valueM\":null,\"reference\":\"orthometric\",\"datum\":null,\"source\":\"unknown\",\"uncertaintyM\":null}},[],[{\"id\":\"area1\",\"kind\":\"region\",\"ring\":[{\"lat\":32.2,\"lon\":34.4},{\"lat\":32.19999999639744,\"lon\":34.4009545278694},{\"lat\":32.20063125077014,\"lon\":34.40095453446028},{\"lat\":32.20063125437272,\"lon\":34.4}],\"holes\":[],\"ground\":{\"valueM\":null,\"reference\":\"takeoff\",\"datum\":null,\"source\":\"unknown\",\"uncertaintyM\":null}}],0,0]",
+  "gridBearingDeg": 0
+ },
+ "assumptions": [
+  "EXAMPLE ONLY - open sea coordinates, do not fly. דוגמה בלבד: הקואורדינטות בלב ים, אין לטוס."
+ ]
+}

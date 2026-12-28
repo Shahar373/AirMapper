@@ -10,7 +10,8 @@ import type { ReturnAnalysis } from './returns.ts';
 import type { Timing } from './timing.ts';
 import type { Simulation } from './simulate.ts';
 import { obstacleTop, regionGround } from './heights.ts';
-import { passGeometry, passSpecs, planHeight, settingsKey } from './planner.ts';
+import { passGeometry, passSpecs, planHeight, settingsKey, settingsOf } from './planner.ts';
+import { isStructure } from './structures.ts';
 import { segmentsOf, type PlanComparison, type Predicted } from './execution.ts';
 import type { batteryResult } from './energy.ts';
 import type { Coverage } from './coverage.ts';
@@ -104,8 +105,11 @@ export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: 
   if (m.lostCaptureM > 0.5) add('lost-capture', 'warning', { length: Math.round(m.lostCaptureM) });
   if (o.predicted.tooFast.length) add('missed-photos', 'error', { count: o.predicted.missed }, o.predicted.tooFast);
   if (o.predicted.unknownPitch) add('pitch-free', 'warning', { count: o.predicted.unknownPitch });
-  if (o.comparison && (o.comparison.missing || o.comparison.extra)) add('plan-mismatch', 'warning', { missing: o.comparison.missing, extra: o.comparison.extra });
+  if (o.comparison && (o.comparison.missing || o.comparison.extra)) add('plan-mismatch', 'error', { missing: o.comparison.missing, extra: o.comparison.extra });
   for (const x of o.evaluations) {
+    // The settings of the project are checked before planning. Roofs and areas with their own settings are only known here.
+    const area = p.areas.find(a => a.id === x.pass.regionId), own = x.pass.type !== s.type || !!area && settingsOf(p, area) !== s && JSON.stringify(settingsOf(p, area)) !== JSON.stringify(s), bad = own || isStructure(s.type) ? x.solutions.flatMap(q => q.solution.checks.filter(c => !c.ok))[0] : undefined;
+    if (bad && !out.some(i => i.code === 'pass-infeasible' && i.params!.name === (area?.name ?? ''))) add('pass-infeasible', 'error', { name: area?.name ?? '', check: bad.id, value: r2(bad.value), limit: r2(bad.limit), speed: r2(x.pass.speed) });
     if (x.evidence.state === 'experimental') { if (!out.some(i => i.code === 'evidence-experimental' && i.params!.reason === x.evidence.reason)) add('evidence-experimental', 'warning', { reason: x.evidence.reason, tests: x.evidence.tests.join(', ') }); }
     if (x.evidence.state === 'unsupported' && x.evidence.reason === 'failed-test') add('evidence-failed', 'error', { tests: x.evidence.tests.join(', ') });
     if (x.risks.includes('blur') && x.gimbalBlurPx > 0) add('gimbal-blur', 'warning', { blur: r2(x.blurPx + x.gimbalBlurPx), gimbal: r2(x.gimbalBlurPx), max: s.maxBlurPx });

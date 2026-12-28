@@ -1,0 +1,6 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { analyse } from '../src/core/analysis.ts'; import { generate } from '../src/core/planner.ts'; import { make, makeWide } from './cases.ts'; import { codes, near, plan, project } from './helpers.ts'; import { check } from './stress.ts';
+type Seed = { seed: number; was: string; error: string }; const list = JSON.parse(readFileSync(new URL('../../fixtures/regression-seeds.json', import.meta.url), 'utf8')) as Record<'random' | 'wide' | 'reported', Seed[]>;
+for (const x of list.random) test(`random seed ${x.seed}: ${x.was}`, () => { check(make(x.seed), String(x.seed), true); });
+for (const x of list.wide) test(`wide seed ${x.seed}: ${x.was}`, () => { check(makeWide(x.seed), String(x.seed), true); });
+for (const x of list.reported) test(`wide seed ${x.seed}: ${x.was}`, () => { const { p } = makeWide(x.seed), g = generate(p); assert.ok(codes(analyse({ ...p, mission: g.mission }, g.issues, 200)).includes(x.error)); });
+test('a detour reuses sight lines and gives the same route when it is asked twice', () => { const { p } = makeWide(446773914); const a = generate(p).mission!, b = generate(p).mission!; assert.deepEqual(a.waypoints, b.waypoints); near(plan(project({ type: 'nadir' })).m.passes.length, 1, 0); });

@@ -24,7 +24,7 @@ import { corridorRing } from './draw.ts';
 import { isStructure } from '../core/structures.ts';
 import { patternCycles } from '../core/pattern.ts';
 
-export const issueText = (i: { code: string; params?: Record<string, string | number> }) => t('i-' + i.code, i.code === 'evidence-experimental' ? { ...i.params, reason: t('ev-' + i.params!.reason) } : i.code === 'capture-infeasible' ? { ...i.params, limit: t('lim-' + i.params!.limit) } : i.code === 'gimbal-speed' ? { ...i.params, kind: t('chk-' + i.params!.kind) } : i.params);
+export const issueText = (i: { code: string; params?: Record<string, string | number> }) => t('i-' + i.code, i.code === 'evidence-experimental' ? { ...i.params, reason: t('ev-' + i.params!.reason) } : i.code === 'capture-infeasible' ? { ...i.params, limit: t('lim-' + i.params!.limit) } : i.code === 'pass-infeasible' ? { ...i.params, check: t('chk-' + i.params!.check) } : i.code === 'gimbal-speed' ? { ...i.params, kind: t('chk-' + i.params!.kind) } : i.params);
 const pct = (x: number, d = 0) => val(x * 100, '%', d);
 const s = () => state.project.settings;
 type NumKey = { [K in keyof Settings]: Settings[K] extends number | null ? K : never }[keyof Settings];
