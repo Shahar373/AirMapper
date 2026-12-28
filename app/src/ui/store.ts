@@ -37,10 +37,10 @@ function runGeneration() {
   state.project = { ...state.project, mission: r.mission }; state.wps = new Set(); if (state.selection.kind === 'waypoints') state.selection = { kind: 'none' };
   reanalyse(); notify();
 }
-/** The only way to change the project. `tag` merges quick repeated changes, such as dragging, into one undo step. */
+/** The only way to change the project. `tag` merges quick repeated changes, into one undo step. A drag has its own tag and is always one step. */
 export function update(fn: (p: Project) => Project, tag = '') {
   const before = state.project, after = fn(before); if (after === before) return;
-  const now = performance.now(); if (!(tag && tag === lastTag && now - lastTime < 1200)) { state.undo.push(before); if (state.undo.length > 100) state.undo.shift(); }
+  const now = performance.now(); if (!(tag && tag === lastTag && (tag.startsWith('drag') || now - lastTime < 1200))) { state.undo.push(before); if (state.undo.length > 100) state.undo.shift(); }
   lastTag = tag; lastTime = now; state.redo = []; state.project = { ...after, modifiedAt: new Date().toISOString() }; state.dirty = true; settle(); saveDraft();
 }
 export function settle() {
