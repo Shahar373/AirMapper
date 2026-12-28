@@ -1,0 +1,17 @@
+// Temporary diagnosis: which part of drawing a large mission is slow on machines without a graphics card?
+import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs'; import { pathToFileURL, fileURLToPath } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright'), channel = process.argv[2], page0 = pathToFileURL(fileURLToPath(new URL('../../dist/index.html', import.meta.url))).href;
+const b = await chromium.launch({ ...(channel ? { channel } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+for (const cpu of [false, true]) {
+  const c = await b.newContext({ viewport: { width: 1560, height: 900 }, offline: true }), p = await c.newPage(); p.setDefaultTimeout(60000);
+  if (cpu) await p.addInitScript(() => { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return f.call(this, t, t === '2d' ? { ...o, willReadFrequently: true } : o); }; });
+  await p.goto(page0); await p.waitForFunction(() => window.AirMapper?.map()?.isStyleLoaded()); await p.evaluate(() => AirMapper.map().jumpTo({ center: [34.4, 32.2], zoom: 15.2 }));
+  await p.locator('[data-key=type-double]').click(); await p.locator('[data-key=tool-polygon]').click(); for (const [x, y] of [[560, 160], [1000, 160], [1000, 620], [560, 620]]) await p.mouse.click(x, y); await p.keyboard.press('Enter'); await p.waitForFunction(() => !AirMapper.state.busy && AirMapper.state.project.mission);
+  const pan = () => p.evaluate(async () => { const m = AirMapper.map(), v = []; for (let i = 0; i < 8; i++) { const t = performance.now(); m.panBy([i % 2 ? -20 : 20, 0], { duration: 0 }); await new Promise(requestAnimationFrame); v.push(performance.now() - t); } return Math.round(v.slice(2).reduce((s, x) => s + x) / 6); });
+  const o = { full: await pan() }; await p.evaluate(() => { AirMapper.state.prefs = { ...AirMapper.state.prefs, photos: false }; }); o.noDots = await pan(); await p.evaluate(() => { AirMapper.state.project = { ...AirMapper.state.project, mission: null }; }); o.noMission = await pan(); console.log(cpu ? 'CPU canvas' : 'default canvas', JSON.stringify(o));
+  if (!cpu) for (const read of [false, true]) console.log(read ? '  micro CPU' : '  micro default', await p.evaluate(read => {
+    const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), g = mk(1560, 900).getContext('2d', { willReadFrequently: read }), pts = Array.from({ length: 5000 }, (_, i) => [(i % 100) * 15 + 5, Math.floor(i / 100) * 17 + 5]), out = {}, s = mk(8, 8), q = s.getContext('2d'); q.arc(4, 4, 2.6, 0, 7); q.fill(); q.stroke(); g.getImageData(0, 0, 1, 1);
+    const run = (n, f) => { const t = performance.now(); for (let k = 0; k < 3; k++) { g.clearRect(0, 0, 1560, 900); f(); g.getImageData(0, 0, 1, 1); } out[n] = Math.round((performance.now() - t) / 3); };
+    run('separate', () => { for (const [x, y] of pts) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); g.stroke(); } }); run('onePath', () => { const d = new Path2D(); for (const [x, y] of pts) { d.moveTo(x + 2.6, y); d.arc(x, y, 2.6, 0, 7); } g.fill(d); g.stroke(d); }); run('sprite', () => { for (const [x, y] of pts) g.drawImage(s, x - 4, y - 4); }); run('lines', () => { for (let i = 0; i < 600; i++) { g.beginPath(); g.moveTo(i * 2, 0); g.lineTo(i * 2 + 60, 900); g.lineWidth = 3; g.stroke(); } }); return JSON.stringify(out); }, read)); await c.close();
+}
+await b.close();
