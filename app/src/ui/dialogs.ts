@@ -21,7 +21,7 @@ type Body = (close: () => void, refresh: () => void) => Parameters<typeof h>[2][
 export function dialog(title: string, body: Body, wide = false) {
   const el = document.createElement('dialog'); if (wide) el.className = 'wide'; el.setAttribute('aria-label', title);
   const close = () => { el.close(); el.remove(); }, refresh = () => render(el, h('header.panel-head', {}, h('h2', {}, title), h('button.icon', { type: 'button', key: 'x', 'aria-label': t('close'), onClick: close }, icon('close', 18))), h('div.dialog-body', {}, ...body(close, refresh)));
-  el.addEventListener('close', () => el.remove()); document.getElementById('dialogs')!.append(el); refresh(); el.showModal(); return { close, refresh };
+  el.addEventListener('close', () => el.remove()); document.getElementById('dialogs')!.append(el); refresh(); el.showModal(); return { close, refresh, open: () => el.isConnected };
 }
 export const confirmDialog = (title: string, text: string, yes: string, run: () => void, no = t('cancel'), other?: () => void) => dialog(title, close => [h('p', {}, text), h('div.foot', {}, button(no, () => { close(); other?.(); }, { key: 'no' }), button(yes, () => { close(); run(); }, { kind: 'primary', key: 'yes' }))]);
 

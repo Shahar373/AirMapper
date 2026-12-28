@@ -7,7 +7,7 @@ import { insertWaypoint } from '../core/edit.ts';
 import { diagnose, tileAt, type Diagnosis } from '../io/online.ts';
 import { CELL_LAYERS, CLEARANCE, FACADE, legClearance, SHADOW, shadows } from './overlays.ts';
 import { areaText, lengthText, val } from '../i18n.ts';
-import { notify, select, selectWaypoint, setMission, setPrefs, state, update, type Basemap, type Prefs } from './store.ts';
+import { notify, select, selectWaypoint, setMission, setPrefs, SLOW_MS, state, update, type Basemap, type Prefs } from './store.ts';
 import { corridorRing, finishDraft, mapClick } from './draw.ts';
 
 declare const maplibregl: typeof ML;
@@ -91,7 +91,8 @@ function draw() {
     const cam = CAMERAS[p.settings.camera], f = a.frame, list = shown && !pr.footprints ? shots.filter(c => m!.waypoints.some((w, i) => shown!.has(i) && Math.abs(w.at.lat - c.at.lat) < 2e-6 && Math.abs(w.at.lon - c.at.lon) < 2e-6)) : shots, step = Math.ceil(list.length / 1500);
     g.lineWidth = 1; list.forEach((c, i) => { if (i % step) return; const fp = footprint(cam, c.heightM, c.headingDeg, c.pitchDeg); if (!fp) return; const o = f.xy(c.at); g.beginPath(); path(fp.map(q => px(f.ll([q[0] + o[0], q[1] + o[1]])))); g.fillStyle = c.purpose === 'nadir' ? 'rgba(34,211,238,.035)' : 'rgba(255,150,60,.05)'; g.strokeStyle = c.purpose === 'nadir' ? 'rgba(34,211,238,.35)' : 'rgba(255,150,60,.4)'; g.fill(); g.stroke(); });
   }
-  if (m) route(W, H, pr.numbers, pr.photos);
+  // A route that is being replaced is drawn faintly, so that it is not read as the answer to the last change.
+  if (m) { g.globalAlpha = state.stopped || state.busy && performance.now() - state.since > SLOW_MS ? 0.4 : 1; route(W, H, pr.numbers, pr.photos); g.globalAlpha = 1; }
   for (const q of p.areas) if (q.kind !== 'region') { const c = q.ring.map(px), x = c.reduce((s, z) => s + z[0], 0) / c.length, y = c.reduce((s, z) => s + z[1], 0) / c.length; label(q.kind === 'building' || q.kind === 'obstacle' ? `\u2068${q.name}\u2069 · ${q.obstacleHeight?.valueM == null ? '?' : val(q.obstacleHeight.valueM, 'm', 0)}` : q.name, x, y); }
   for (const o of p.pois) { const [x, y] = px(o.at), on = sel.kind === 'poi' && sel.id === o.id; g.beginPath(); g.arc(x, y, on ? 11 : 9, 0, 7); g.fillStyle = '#ffb020'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#1b1200'; g.font = '700 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', x, y + 0.5); label(o.name, x, y - 20); }
   if (p.takeoff) { const [x, y] = px(p.takeoff.at); g.beginPath(); g.arc(x, y, 12, 0, 7); g.fillStyle = '#1fa463'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = sel.kind === 'takeoff' ? 3.5 : 2; g.stroke(); g.fillStyle = '#fff'; g.font = '700 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', x, y + 0.5); }
@@ -160,7 +161,7 @@ function hit(q: XY): Hit {
   return null;
 }
 const circle = (center: LL, radiusM: number) => ({ shape: { type: 'circle' as const, center, radiusM }, ring: circleRing(localFrame(center), center, radiusM) });
-const setArea = (id: string, fn: (a: Area) => Area, tag: string) => update(p => ({ ...p, areas: p.areas.map(a => a.id === id ? fn(a) : a) }), tag);
+const setArea = (id: string, fn: (a: Area) => Area, tag: string) => update(p => ({ ...p, areas: p.areas.map(a => { if (a.id !== id) return a; const b = fn(a); return b.ring.length < 3 ? a : b; }) }), tag);
 function interactions(mp: ML.Map) {
   type Drag = { hit: NonNullable<Hit>; from: LL; start: XY; moved: boolean; tag: string; base: Map<string, LL> }; let drag: Drag | null = null, seq = 0, swallow = false; const at = (e: ML.MapMouseEvent): LL => ({ lat: e.lngLat.lat, lon: e.lngLat.lng });
   mp.on('mousedown', e => {

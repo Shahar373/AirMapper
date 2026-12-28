@@ -19,9 +19,12 @@ export function sunPosition(t: Date, at: LL): Sun {
   const ref = h > 85 ? 0 : h > 5 ? 58.1 / tn - 0.07 / tn ** 3 + 0.000086 / tn ** 5 : h > -0.575 ? 1735 + h * (-518.2 + h * (103.4 + h * (-12.79 + h * 0.711))) : -20.772 / tn; return { azimuth: az, elevation: h + ref / 3600, geometric: h };
 }
 /** UTC offset of a zone at an instant, minutes. Uses the time zone data of the browser, including daylight saving time. */
+const offsets = new Map<string, number>();
 export function zoneOffset(t: Date, zone = TIME_ZONE): number {
+  // Offsets change on a quarter of an hour at most, and asking the browser is slow, so each quarter is asked once.
+  const key = `${zone}${Math.floor(t.getTime() / 900000)}`, known = offsets.get(key); if (known !== undefined) return known; if (offsets.size > 5000) offsets.clear();
   const q = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(t).map(x => [x.type, Number(x.value)]));
-  return Math.round((Date.UTC(q.year!, q.month! - 1, q.day, q.hour, q.minute, q.second) - Math.floor(t.getTime() / 1000) * 1000) / 60000);
+  const v = Math.round((Date.UTC(q.year!, q.month! - 1, q.day, q.hour, q.minute, q.second) - Math.floor(t.getTime() / 1000) * 1000) / 60000); offsets.set(key, v); return v;
 }
 /** Instant of a wall-clock time. `date` is YYYY-MM-DD and `minutes` counts from midnight. */
 export function fromLocal(date: string, minutes: number, zone = TIME_ZONE): Date {

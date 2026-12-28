@@ -51,18 +51,24 @@ function preview() {
   state.analysis = same ? { ...a, coverage: old.coverage } : a;
 }
 function calculateNow() {
-  timer = 0; const make = needsGeneration(state.project), stop = () => { state.busy = false; state.stage = null; };
+  timer = 0; const mine = revision, late = () => mine !== revision, make = needsGeneration(state.project), stop = () => { state.busy = false; state.stage = null; };
   window.setTimeout(() => { if (state.busy) notify(); }, SLOW_MS); calculate(state.project, make, state.genIssues, {
-    stage: s => { state.stage = s; notify(); },
-    failed: m => { stop(); state.failure = m; notify(); },
+    stage: s => { if (late()) return; state.stage = s; notify(); },
+    failed: m => { if (late()) return; stop(); state.failure = m; notify(); },
     step: s => {
+      if (late()) return;
       if (make) { state.genIssues = s.issues; if (state.project.mission?.settingsKey !== s.mission?.settingsKey || !state.project.mission) { state.project = { ...state.project, mission: s.mission }; state.wps = new Set(); if (state.selection.kind === 'waypoints') state.selection = { kind: 'none' }; } }
-      state.analysis = s.analysis; if (s.done) { stop(); state.fresh = true; } notify();
+      state.analysis = s.analysis; if (s.done) { stop(); state.fresh = true; } notify(); if (s.done && ready) { const run = ready; ready = null; run(); }
     },
   });
 }
+/** Grows with every change of the project. A result that was asked for by an earlier change is thrown away, even if nothing newer has started yet. */
+let revision = 0;
+let ready: (() => void) | null = null;
+/** Runs something that needs up-to-date numbers: at once, or when the running calculation ends. */
+export const whenFresh = (run: () => void) => { if (state.fresh) run(); else if (state.busy) ready = run; };
 /** Stops a long calculation. The project keeps its settings; the shown numbers are marked as out of date until it is started again. */
-export function stopCalculation() { clearTimeout(timer); timer = 0; halt(); state.busy = false; state.stage = null; state.stopped = true; notify(); }
+export function stopCalculation() { ready = null; revision++; clearTimeout(timer); timer = 0; halt(); state.busy = false; state.stage = null; state.stopped = true; notify(); }
 /** The only way to change the project. `tag` merges quick repeated changes, into one undo step. A drag has its own tag and is always one step. */
 export function update(fn: (p: Project) => Project, tag = '') {
   const before = state.project, after = fn(before); if (after === before) return;
@@ -70,7 +76,7 @@ export function update(fn: (p: Project) => Project, tag = '') {
   lastTag = tag; lastTime = now; state.redo = []; state.project = { ...after, modifiedAt: new Date().toISOString() }; state.dirty = true; settle(); saveDraft();
 }
 export function settle() {
-  clearTimeout(timer); state.stopped = false; state.failure = ''; state.fresh = false; state.stage = null; if (!state.busy) state.since = performance.now(); state.busy = true;
+  revision++; clearTimeout(timer); state.stopped = false; state.failure = ''; state.fresh = false; state.stage = null; if (!state.busy) state.since = performance.now(); state.busy = true;
   if (!needsGeneration(state.project) || !state.analysis) preview();
   timer = window.setTimeout(calculateNow, 60); notify();
 }
@@ -84,7 +90,7 @@ function prune() {
   const p = state.project, ids = new Set(p.mission?.waypoints.map(w => w.id)); state.wps = new Set([...state.wps].filter(x => ids.has(x))); const s = state.selection;
   if (s.kind === 'area' && !p.areas.some(a => a.id === s.id) || s.kind === 'poi' && !p.pois.some(a => a.id === s.id) || s.kind === 'takeoff' && !p.takeoff || s.kind === 'waypoints' && !state.wps.size) state.selection = { kind: 'none' };
 }
-export function load(p: Project) { state.project = p; state.analysis = null as unknown as Analysis; halt(); state.undo = []; state.redo = []; state.dirty = false; state.genIssues = []; state.importIssues = []; state.selection = { kind: 'none' }; state.wps = new Set(); state.draft = []; state.tool = 'select'; lastTag = ''; clearDraft(); settle(); }
+export function load(p: Project) { state.project = p; state.analysis = null as unknown as Analysis; halt(); ready = null; state.undo = []; state.redo = []; state.dirty = false; state.genIssues = []; state.importIssues = []; state.selection = { kind: 'none' }; state.wps = new Set(); state.draft = []; state.tool = 'select'; lastTag = ''; clearDraft(); settle(); }
 export function select(s: Selection) { state.selection = s; if (s.kind !== 'waypoints') state.wps = new Set(); if (s.kind === 'waypoints') state.tab = 'waypoints'; else if (s.kind !== 'none') state.tab = 'objects'; notify(); }
 export function selectWaypoint(i: number, ctrl: boolean, shift: boolean) {
   const w = state.project.mission!.waypoints, id = w[i]!.id;

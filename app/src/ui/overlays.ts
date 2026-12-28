@@ -32,11 +32,12 @@ export const LAYER_IDS = [...CELL_LAYERS.map(l => l.id), 'facade', 'clearance', 
 export function legClearance(a: Analysis): (number | null)[] { return a.legs.map(l => { let m: number | null = null; for (const s of l.samples) { const z = s.surfaceM ?? (s.ground.known ? s.ground.zM : null); if (z === null) return null; m = Math.min(m ?? Infinity, s.altM - z); } return m; }); }
 
 export const sunNow = () => { const f = projectFrame(state.project), t0 = fromLocal(state.sun.date, state.sun.minutes); return sunPosition(t0, f.origin); };
-let shadowKey = '', shadowPolys: Poly[] = [];
+const shadowCache = new Map<string, Poly[]>(); let shadowAreas: unknown = null;
 /** Shadows of the entered buildings and obstacles at the chosen time, on level ground at the foot of each one. */
 export function shadows(minutes = state.sun.minutes): Poly[] {
-  const f = projectFrame(state.project), sun = sunPosition(fromLocal(state.sun.date, minutes), f.origin), key = `${state.project.modifiedAt}${state.project.areas.length}${state.project.name}${state.sun.date}${minutes}${f.origin.lat}`; if (key === shadowKey) return shadowPolys;
-  const list = union(prisms(state.project, f).solids.flatMap(o => shadowOf(o, sun))); shadowKey = key; shadowPolys = list; return list;
+  const f = projectFrame(state.project), sun = sunPosition(fromLocal(state.sun.date, minutes), f.origin), p = state.project, key = `${state.sun.date}|${minutes}|${f.origin.lat}|${p.takeoff?.ground?.valueM}|${p.terrain.map(l => l.id + l.uncertaintyM).join()}`;
+  if (shadowAreas !== p.areas || shadowCache.size > 40) { shadowCache.clear(); shadowAreas = p.areas; } const old = shadowCache.get(key); if (old) return old;
+  const list = union(prisms(state.project, f).solids.flatMap(o => shadowOf(o, sun))); shadowCache.set(key, list); return list;
 }
 /** Share of the regions that the entered objects shade, footprints of buildings included. */
 export function shadedShare(minutes: number): number | null { const f = projectFrame(state.project), r = state.project.areas.filter(a => a.kind === 'region').map(a => toPoly(f, a)), total = r.reduce((s, q) => s + polyArea(q), 0); if (!total) return null; const s = shadows(minutes); return r.reduce((k, q) => k + s.reduce((m, x) => m + intersection(q, x).reduce((z, y) => z + polyArea(y), 0), 0), 0) / total; }

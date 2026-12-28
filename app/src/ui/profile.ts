@@ -9,8 +9,12 @@ import { redraw } from './map.ts';
 import { setPrefs, state } from './store.ts';
 
 export type Column = { d: number; alt: number; altLo: number; ground: number | null; assumed: number; surface: number | null; building: number | null; name: string; waypoint: number | null };
+type Columns = { cols: Column[]; length: number; marks: { d: number; i: number; alt: number }[] };
+let kept: { of: unknown; n: number; v: Columns } | null = null;
+/** The pointer moves over the chart many times for one result, so the columns are kept until the result or the width changes. */
+export const columns = (n: number): Columns => { if (!kept || kept.of !== state.analysis || kept.n !== n) kept = { of: state.analysis, n, v: makeColumns(n) }; return kept.v; };
 /** One column per pixel. Every sample of the route is used: a column keeps its highest ground, surface and building and its lowest altitude. */
-export function columns(n: number): { cols: Column[]; length: number; marks: { d: number; i: number; alt: number }[] } {
+function makeColumns(n: number): Columns {
   const a = state.analysis, legs = a.legs, length = legs.reduce((s, l) => s + l.lengthM, 0), solids = prisms(state.project, a.frame).solids, cols = new Array<Column | undefined>(n), marks: { d: number; i: number; alt: number }[] = [];
   for (const l of legs) { if (l.from >= 0) marks.push({ d: l.samples[0]!.d, i: l.from, alt: l.samples[0]!.altM }); for (const s of l.samples) {
     const k = Math.min(n - 1, Math.max(0, Math.floor(s.d / Math.max(length, 0.01) * n))), b = solids.filter(o => s.q[0] >= o.box[0] && s.q[0] <= o.box[2] && s.q[1] >= o.box[1] && s.q[1] <= o.box[3] && inPoly(s.q, o.poly)).sort((x, y) => y.topM - x.topM)[0], g = s.ground.known ? s.ground.zM : null, c = cols[k];

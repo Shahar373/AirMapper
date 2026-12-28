@@ -14,7 +14,7 @@ import { rasterFile } from './gis.ts';
 export const fileName = (name: string, ext: string) => `${(name || 'airmapper').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().slice(0, 80) || 'airmapper'}.${ext}`;
 export function download(name: string, data: string, type: string) { const url = URL.createObjectURL(new Blob([data], { type: type + ';charset=utf-8' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
 export function save() {
-  const l = getLang(); setLang('en'); const notes = state.analysis.issues.map(i => `${i.severity}: ${issueText(i)}`.replace(/[\u2066-\u2069]/g, '')); setLang(l);
+  const l = getLang(); setLang('en'); const notes = !state.fresh ? ['info: Saved before the calculation ended. Checks are not included.'] : state.analysis.issues.map(i => `${i.severity}: ${issueText(i)}`.replace(/[\u2066-\u2069]/g, '')); setLang(l);
   download(fileName(state.project.name, 'airmapper.json'), serialize(state.project, notes), 'application/json'); state.dirty = false; clearDraft(); notify(); toast(t('saved'), 'ok');
 }
 const guard = (text: string, run: () => void) => state.dirty ? confirmDialog(t('unsaved'), text, t('discard'), run) : run();

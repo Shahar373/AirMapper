@@ -67,6 +67,13 @@ test('an extreme mission does not block the page; it can be stopped, and newer e
   // A light edit while the heavy one runs: only the light one is shown.
   await a.k('calc-go').click(); await a.page.waitForTimeout(500); await a.k('type-nadir').click(); await a.idle(); await a.page.waitForTimeout(1500); assert.deepEqual(await a.get(() => { const s = AirMapper.state; return [s.project.mission.type, s.analysis.mission.type, s.fresh]; }), ['nadir', 'nadir', true]); assert.ok(await a.k('tb-export').isEnabled());
 });
+test('a result that arrives just after a newer edit is thrown away (F-10)', async a => {
+  await a.draw('polygon', BOX); const bad = await a.page.evaluate(async () => {
+    const S = AirMapper.state, btn = k => document.querySelector(`[data-key="${k}"]`), wrong = [], types = ['type-double', 'type-nadir', 'type-oblique', 'type-sparse'];
+    // Edits at many different moments of the running calculation, watched all the time.
+    for (let i = 0; i < 40; i++) { btn(types[i % 4]).click(); const want = S.project.settings.type, t0 = performance.now(); while (performance.now() - t0 < 40 + i * 7) { await new Promise(r => setTimeout(r, 1)); if (S.fresh && S.analysis.mission.type !== want) { wrong.push(i); break; } } }
+    return wrong; }); assert.deepEqual(bad, []);
+});
 test('without workers the same calculation runs in the page', async a => {
   const p = await a.ctx.newPage(); await p.addInitScript(() => { const W = window.Worker; window.Worker = class { constructor(u) { if (new Error().stack.includes('airmapper.js')) { window.refused = true; throw new Error('off'); } return new W(u); } }; }); await p.goto(url); await p.waitForFunction(() => window.AirMapper?.map()?.isStyleLoaded());
   const f = example('example-building.airmapper.json'); await p.evaluate(t => AirMapper.openText('x.airmapper.json', t), f); await p.waitForFunction(() => AirMapper.state.fresh); assert.ok(await p.evaluate(() => window.refused)); await a.file('x.airmapper.json', f); await a.page.waitForFunction(() => AirMapper.state.fresh); const sum = () => { const x = AirMapper.state.analysis; return [x.sim.wh, x.predicted.captures.length, x.issues.length, x.coverage.facades.suitability.good]; }; assert.deepEqual(await p.evaluate(sum), await a.get(sum)); await p.close();

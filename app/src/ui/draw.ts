@@ -14,7 +14,7 @@ import { lineDialog } from './dialogs.ts';
 export function corridorRing(line: LL[], width: number, widths: number[] | null): LL[] {
   const f = localFrame(line[0]!), xy = line.map(f.xy); if (!widths) return corridor(xy, width).ring.map(f.ll);
   const parts: Poly[] = []; for (let i = 0; i < xy.length - 1; i++) { const a = xy[i]!, b = xy[i + 1]!, L = dist(a, b); if (L < 0.01) continue; const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L] as const, u = widths[i]! / 2, v = widths[i + 1]! / 2; parts.push({ ring: [[a[0] + n[0] * u, a[1] + n[1] * u], [b[0] + n[0] * v, b[1] + n[1] * v], [b[0] - n[0] * v, b[1] - n[1] * v], [a[0] - n[0] * u, a[1] - n[1] * u]], holes: [] }); if (i) parts.push({ ring: Array.from({ length: 16 }, (_, k) => [a[0] + u * Math.cos(k * Math.PI / 8), a[1] + u * Math.sin(k * Math.PI / 8)]), holes: [] }); }
-  return union(parts).sort((a, b) => Math.abs(ringArea(b.ring)) - Math.abs(ringArea(a.ring)))[0]!.ring.map(f.ll);
+  return union(parts).sort((a, b) => Math.abs(ringArea(b.ring)) - Math.abs(ringArea(a.ring)))[0]?.ring.map(f.ll) ?? [];
 }
 export function addCorridor(line: LL[], widthM: number) { addArea(corridorRing(line, widthM, null), 'region', undefined, { line, widthM, widths: null }); }
 const nextName = (kind: Area['kind']) => { const n = state.project.areas.filter(a => a.kind === kind).length + 1; return `${t('kind-' + kind)} ${n}`; };
