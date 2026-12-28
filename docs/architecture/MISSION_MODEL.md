@@ -1,6 +1,6 @@
 # Mission model
 
-**Status: proposal for review.**
+**Status: Phase 1 design.** The implemented types are in `app/src/core/types.ts`, and they are authoritative where the two differ. The separation of layers below holds: only `app/src/litchi/` translates to Litchi primitives. Heights carry a reference, source and uncertainty, and an unknown height is `null`, never 0.
 
 The model separates what the user wants, what the camera should do, how the aircraft moves, and what Litchi can execute. Litchi concepts appear only in the last layer.
 

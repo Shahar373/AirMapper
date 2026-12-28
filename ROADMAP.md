@@ -3,12 +3,12 @@
 There are exactly four phases. Each ends with a stop for review.
 
 ## Phase 1: Research and Feasibility
-**Status: complete, waiting for review.**
+**Status: complete and reviewed.**
 
 Hardware, Litchi, photogrammetry, energy, GIS and browser research; reference models; field-test plan; architecture recommendation. No production code.
 
 ## Phase 2: Core Application, v0.5
-**Status: not started.**
+**Status: complete, waiting for review.**
 
 Interactive map; polygon and geometry editing; manual and group waypoint editing; project save/load; camera geometry; GSD and overlap; 2D Grid; 3D Double Grid; manual missions; basic route optimisation; initial battery estimation; Litchi CSV import/export; mission validation; Hebrew and English UI; local distribution package.
 

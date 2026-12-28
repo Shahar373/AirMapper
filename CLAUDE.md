@@ -55,14 +55,21 @@ Flight animation, simulator, simulation timeline, standalone photogrammetry calc
 
 - Single development session. Do not delegate to other agents or parallel sessions.
 - Talk to Shahar in Hebrew. Code and technical documents are in English. Hebrew executive summaries and user documentation are provided.
-- Four phases only (`ROADMAP.md`). Stop at each phase boundary for independent review. **Do not start Phase 2 until Shahar has reviewed the research with GPT.**
+- Four phases only (`ROADMAP.md`). Stop at each phase boundary for independent review. **Do not start Phase 3 until Shahar has reviewed v0.5 with GPT.**
 - Work on `development`. Do not merge into `main` without review. Avoid extra branches.
 - Keep `PROJECT_STATE.md`, `CHANGELOG.md` and the documents in step with the real state.
 
 ## Commands
 
 ```bash
-node --test prototypes/reference-models/*.test.mjs fixtures/litchi/*.test.mjs
+node --test prototypes/reference-models/*.test.mjs fixtures/litchi/*.test.mjs   # Phase 1
+cd app && npm ci
+npm run typecheck && npm test
+npm run package          # builds ../dist and ../release/AirMapper-v0.5.0.zip
+npm run e2e              # tests the ZIP through file://; needs playwright (see .github/workflows/ci.yml)
+node scripts/study.ts    # regenerates docs/research/STRATEGY_STUDY.md
 ```
+
+`dist/` is generated and ignored by git. The ZIP in `release/` is committed so the owner can download it.
 
 `prototypes/file-protocol/README.md` explains how to build and run the browser prototype.

@@ -4,34 +4,36 @@ Last updated: 2026-12-28
 
 | Item | State |
 |---|---|
-| Phase | 1 of 4, Research and Feasibility: **complete, waiting for review** |
+| Phase | 2 of 4, Core Application v0.5.0: **complete, waiting for review** |
 | Branch | `development`. `main` holds only the foundation |
-| Production code | None, by instruction |
+| Package | `release/AirMapper-v0.5.0.zip` |
 | Aircraft tests | None |
-| Next step | Shahar reviews with GPT. **Do not start Phase 2 before approval** |
+| Litchi import by the owner | Not done. Compatibility is based on documentation |
+| Next step | Shahar reviews with GPT. **Do not start Phase 3 before approval** |
 
 ## Conclusions that drive the design
 
-1. Continuous alternating pitch can be encoded for Litchi but is EXPERIMENTAL on the Mavic Air 2. The phone flies this aircraft through Virtual Stick; shutter and gimbal timing are unknown.
-2. Even if it works it saves little battery. The photo interval limits time, not path length.
+1. Continuous alternating pitch can be encoded for Litchi but is EXPERIMENTAL on the Mavic Air 2. v0.5 models it and does not export it.
+2. Its battery benefit is a scenario-dependent hypothesis. The model gives a small effect when the photo interval limits speed and a larger one when it does not (`docs/research/STRATEGY_STUDY.md`).
 3. Waypoint actions need Straight Lines and stop the aircraft. In Curved Turns they are ignored.
-4. Recommended oblique method: fixed pitch per line, changed in turns, in line pairs (A A B B).
+4. Oblique capture in v0.5 keeps one pitch per pass.
 5. Default capture: 12 MP JPEG, 3 s planning interval.
-6. Path Mode, Heading Mode and camera settings are not in the CSV. Every export needs a checklist.
-7. Litchi Hub exports only position and altitude, so the AirMapper project file is the master copy.
-8. `file://` works with one classic bundle and Blob workers. Modules, local `fetch()` and file workers are blocked.
-9. OSM standard tiles are unusable from `file://`. OpenFreeMap works.
+6. Path Mode, Heading Mode and camera settings are not in the CSV. The export dialog lists them.
+7. The AirMapper project file is the master copy; Litchi Hub exports lose data.
+8. `file://` works with classic scripts and a Blob worker.
+9. Basemap: OpenFreeMap. Planning works without it.
 10. Default height limit is 50 m, from a secondary source on Israeli rules.
 
 ## Evidence collected
 
 | Check | Result |
 |---|---|
-| Reference models | 14 of 14 tests pass |
-| CSV fixtures | 22 of 22 structural tests pass; not imported into Litchi |
-| `file://` prototype, Chromium 159 on Linux | Works, with the browser limits listed in `BROWSER_FEASIBILITY.md` |
-| Chrome and Edge on Windows | **Not tested** |
-| Overpass API | **Unverified**, failed from the test network |
+| Phase 1 reference models and CSV fixtures | 36 of 36 pass |
+| Engine, file format and translation tests | 84 of 84 pass |
+| Browser tests of the extracted ZIP through `file://` | 25 of 25 pass, Chromium 159 on Linux |
+| Chrome and Edge on Windows | Run by GitHub Actions; result recorded after the first run |
+| Large mission | 6,080 photos planned and analysed in about 0.6-0.7 s (Node); 5,505 photos pan at about 90-130 ms per frame with software rendering |
+| CSV import into Litchi | **Not tested** |
 
 ## Unverified assumptions
 
@@ -43,29 +45,30 @@ Last updated: 2026-12-28
 - Israeli flight rules come from a secondary summary.
 - Licence of the Petah Tikva layers is not stated by the source.
 
+## Known limitations of v0.5
+
+- No terrain following. An unknown ground height is treated as flat ground at takeoff level, with a warning.
+- Coverage assumes flat ground and no occlusion; wall coverage is an upper bound.
+- The energy model is not calibrated. The range is nominal to nominal x 1.45.
+- A return to home flies straight and ignores No Fly areas and obstacles.
+- Planning runs on the main thread, so a very large mission can pause the page for about a second.
+- The free satellite layer is from 2016 at 10 m resolution.
+
 ## Waiting for the owner
 
-1. Review decision for Phase 1.
-2. Windows test of the prototype in Chrome and Edge.
-3. One original JPEG from the aircraft (EXIF and XMP). Do not commit it: it contains GPS data.
-4. Import of one T01 file into Litchi Hub, without flying.
-5. A legal test site, then T01-T03.
-6. Permission from the Petah Tikva municipality for its map layers.
+1. Review decision for Phase 2.
+2. The Windows checklist in `README_HE.html` on the real computer.
+3. Import of one exported CSV into Litchi, without flying.
+4. A legal test site, then T01-T03, then T09 for battery calibration.
+5. One original JPEG from the aircraft. Do not commit it: it contains GPS data.
+6. Permission from the Petah Tikva municipality, only if its layers are wanted.
 
-## Proposed Phase 2 plan
+## Recommended Phase 3 order
 
-| Step | Work | Done when |
-|---|---|---|
-| 1 | Build setup, `file://` smoke test, language switch, project file | Opens by double click; save and load round trip |
-| 2 | Core geometry, camera and overlap | Reference values in `PHOTOGRAMMETRY_MODEL.md` pass |
-| 3 | Map, polygon editing, exclusion zones | Works offline without a base map |
-| 4 | 2D Grid and Double Grid | Overlap never below the request; concave areas and holes tested |
-| 5 | Manual and group waypoint editing, undo | 500 waypoints stay responsive |
-| 6 | Energy range and basic route search | Reserve counted once; binding constraint explained |
-| 7 | Litchi import, export, checklist, loss report | Round trip tests; imported in the owner's Hub |
-| 8 | Validation, both languages, package | v0.5 folder tested in Chrome and Edge on Windows |
-
-The pitch pattern is data in the exporter, so results from T04-T06 can enable or remove it without a redesign.
+1. Terrain: local GeoTIFF or online heights, clearance and terrain following.
+2. Buildings with height, facade and orbit missions, occlusion in coverage.
+3. Smart Oblique with pitch changes in turns; alternating pitch only if T04-T06 pass.
+4. Splitting a large site into several one-battery missions.
 
 ## Where things are
 
@@ -73,7 +76,10 @@ The pitch pattern is data in the exporter, so results from T04-T06 can enable or
 |---|---|
 | `docs/RESEARCH_SUMMARY_HE.md` | Hebrew summary |
 | `docs/research/` | Research documents; start with `CAPABILITY_MATRIX.md` |
-| `docs/architecture/` | Proposed architecture and mission model |
+| `docs/architecture/` | Architecture and mission model |
+| `app/` | Application source, tests and scripts |
+| `release/` | ZIP for the owner |
+| `docs/screenshots/` | Pictures of the running application |
 | `docs/field-tests/FIELD_TEST_PLAN.md` | T01-T10 |
 | `prototypes/` | Research prototypes, not production code |
 | `fixtures/litchi/` | Field-test CSV generator and templates |

@@ -1,6 +1,18 @@
 # Recommended architecture
 
-**Status: proposal for review.** Nothing here is implemented. Evidence: `../research/BROWSER_FEASIBILITY.md`.
+**Status: implemented for Phase 2 in `app/`.** Rows marked Phase 3 or 4 are still proposals. Evidence for the browser rules: `../research/BROWSER_FEASIBILITY.md`.
+
+## As built in v0.5
+
+| Path | Content |
+|---|---|
+| `app/src/core/` | Pure planning engine: geometry, camera, heights, planner, avoidance, execution prediction, energy, coverage, validation, alternatives, editing |
+| `app/src/litchi/` | The only code that knows Litchi fields: schema, export with loss report, import |
+| `app/src/io/` | CSV text, project file, KML/KMZ/GeoJSON, coordinates |
+| `app/src/ui/`, `app/src/i18n.ts` | Panels, map, drawing, dialogs, both languages |
+| `app/scripts/` | Build, examples, ZIP, browser tests, screenshots, strategy study |
+
+Differences from the proposal: planning runs on the main thread, because a mission of 6,080 photos takes about 0.6-0.7 s to plan and analyse in Node; only the MapLibre worker uses a Blob. A basic coverage analysis (positions per cell and wall directions, flat ground, no occlusion) was added in Phase 2. Overlays are drawn on one canvas above the map, so they also work without a basemap.
 
 ## Shape
 
