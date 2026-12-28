@@ -30,9 +30,9 @@ Last updated: 2026-12-28
 |---|---|
 | Phase 1 reference models and CSV fixtures | 36 of 36 pass |
 | Engine, file format and translation tests | 84 of 84 pass |
-| Browser tests of the extracted ZIP through `file://` | 25 of 25 pass, Chromium 159 on Linux |
-| Chrome and Edge on Windows | Run by GitHub Actions; result recorded after the first run |
-| Large mission | 6,080 photos planned and analysed in about 0.6-0.7 s (Node); 5,505 photos pan at about 90-130 ms per frame with software rendering |
+| Browser tests of the extracted ZIP through `file://` | 26 of 26 pass on Linux: Chromium 159 (development) and 153 (GitHub Actions) |
+| Chrome and Edge on Windows | 26 of 26 pass in each: Chrome 159 and Edge 159 on the GitHub Actions `windows-latest` machine, commit ed4b0f7. **Not tested on the owner's computer** |
+| Large mission | 6,080 photos planned and analysed in about 0.5-0.7 s (Node). With 5,505 photos, a frame while panning takes 76 ms in development and 136-315 ms on GitHub machines without a graphics card, 16-40 ms more than an empty map |
 | CSV import into Litchi | **Not tested** |
 
 ## Unverified assumptions

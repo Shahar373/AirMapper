@@ -11,6 +11,12 @@
 - Versioned project file, draft recovery, offline planning.
 - Hebrew guide, examples in open sea, ZIP package, browser tests of the ZIP, GitHub Actions.
 
+### Fixed during browser testing
+- Planning around a circular obstacle took up to 9 seconds; it now takes about 20 ms.
+- A drag longer than 1.2 seconds was split into several undo steps.
+- Large missions panned slowly on computers without a graphics card.
+- The drawing panel covered part of the map, and part of the route could open behind the side panels.
+
 ### Corrections to Phase 1
 - Distinct strategies now use real routes instead of one shared formula. The old model stays as a baseline.
 - Stop-and-capture energy counts each leg, stop, delay and transit once.
