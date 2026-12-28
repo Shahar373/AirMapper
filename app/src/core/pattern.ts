@@ -3,10 +3,10 @@ import type { CameraProfile, Settings } from './types.ts';
 
 /** "-90,-90,-60|-90" becomes [[-90,-90,-60],[-90]]. null when the text is not a valid pattern. */
 export function parsePattern(text: string): number[][] | null {
-  const lines = text.replace(/[\u2212\u2013]/g, '-').split('|').map(l => l.split(/[\s,;]+/).filter(Boolean).map(Number));
+  const lines = text.replace(/[\u2212\u2013]/g, '-').split(/[|/]/).map(l => l.split(/[\s,;]+/).filter(Boolean).map(Number));
   return lines.length >= 1 && lines.length <= 8 && lines.every(l => l.length >= 1 && l.length <= 24 && l.every(x => Number.isFinite(x) && x >= -90 && x <= -20)) ? lines : null;
 }
-export const formatPattern = (c: number[][]) => c.map(l => l.join(',')).join('|');
+export const formatPattern = (c: number[][]) => c.map(l => l.join(' ')).join(' / ');
 /** Pitch cycles of the interleaved strategies. Line j uses cycle j modulo the number of cycles. */
 export function patternCycles(s: Settings): number[][] | null {
   if (s.type === 'altline') return [...Array.from({ length: Math.max(1, Math.round(s.ratio)) }, () => [-90]), [s.secondPitch]];

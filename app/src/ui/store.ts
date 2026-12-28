@@ -4,22 +4,27 @@ import { generate, settingsKey } from '../core/planner.ts';
 import { analyse, type Analysis } from '../core/analysis.ts';
 import type { Lang } from '../i18n.ts';
 
-export type Tool = 'select' | 'polygon' | 'rectangle' | 'circle' | 'line' | 'waypoint' | 'poi' | 'takeoff' | 'exclusion' | 'distance' | 'area';
+export type Tool = 'select' | 'polygon' | 'rectangle' | 'circle' | 'line' | 'waypoint' | 'poi' | 'takeoff' | 'building' | 'exclusion' | 'distance' | 'area';
 export type DrawKind = AreaKind | 'hole';
 export type Basemap = 'streets' | 'light' | 'dark' | 'satellite' | 'custom' | 'none';
-export type Prefs = { lang: Lang; theme: 'dark' | 'light'; basemap: Basemap; customUrl: string; customAttr: string; footprints: boolean; coverage: boolean; photos: boolean; numbers: boolean; returns: boolean; missionOpen: boolean; inspectorOpen: boolean; view: { center: [number, number]; zoom: number } | null };
+export type Prefs = { lang: Lang; theme: 'dark' | 'light'; basemap: Basemap; customUrl: string; customAttr: string; footprints: boolean; /** Analysis layers that are switched on. */ cells: string[]; profile: boolean; photos: boolean; numbers: boolean; returns: boolean; missionOpen: boolean; inspectorOpen: boolean; view: { center: [number, number]; zoom: number } | null };
 export type Selection = { kind: 'none' } | { kind: 'waypoints' } | { kind: 'area'; id: string } | { kind: 'poi'; id: string } | { kind: 'takeoff' };
-export type Tab = 'objects' | 'waypoints' | 'analysis' | 'issues';
+export type Tab = 'objects' | 'waypoints' | 'analysis' | 'layers' | 'issues';
 
 const read = <T>(k: string, d: T): T => { try { const v = localStorage.getItem('airmapper.' + k); return v ? { ...d, ...JSON.parse(v) } : d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem('airmapper.' + k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
 
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
 export const state = {
+  /** Date and time (minutes after local midnight) for sun and shadows, and the times being compared. */
+  sun: { date: today(), minutes: 600, times: [540, 720, 900] },
+  /** Distance along the route under the pointer in the profile, metres. */
+  probe: null as number | null,
   project: newProject(''), dirty: false, undo: [] as Project[], redo: [] as Project[],
   analysis: null as unknown as Analysis, genIssues: [] as Issue[], importIssues: [] as Issue[], busy: false,
   selection: { kind: 'none' } as Selection, wps: new Set<string>(), anchor: -1,
   tool: 'select' as Tool, drawKind: 'region' as DrawKind, draft: [] as LL[], cursor: null as LL | null, tab: 'objects' as Tab,
-  prefs: read<Prefs>('prefs', { lang: 'he', theme: 'dark', basemap: 'streets', customUrl: '', customAttr: '', footprints: false, coverage: false, photos: true, numbers: true, returns: false, missionOpen: true, inspectorOpen: true, view: null }),
+  prefs: read<Prefs>('prefs', { lang: 'he', theme: 'dark', basemap: 'streets', customUrl: '', customAttr: '', footprints: false, cells: [], profile: false, photos: true, numbers: true, returns: false, missionOpen: true, inspectorOpen: true, view: null }),
 };
 type Listener = () => void;
 const listeners: Listener[] = [];
@@ -66,10 +71,11 @@ export function selectWaypoint(i: number, ctrl: boolean, shift: boolean) {
   else { if (ctrl) { const s = new Set(state.wps); s.has(id) ? s.delete(id) : s.add(id); state.wps = s; } else state.wps = new Set([id]); state.anchor = i; }
   select(state.wps.size ? { kind: 'waypoints' } : { kind: 'none' });
 }
-export function setTool(t: Tool) { state.tool = t; state.draft = []; state.cursor = null; if (t === 'exclusion' && (state.drawKind === 'region' || state.drawKind === 'hole')) state.drawKind = 'nofly'; if ((t === 'polygon' || t === 'rectangle' || t === 'circle') && state.drawKind !== 'hole') state.drawKind = 'region'; notify(); }
+export function setTool(t: Tool) { state.tool = t; state.draft = []; state.cursor = null; if (t === 'exclusion' && !['nocapture', 'nofly', 'obstacle'].includes(state.drawKind)) state.drawKind = 'nofly'; if (t === 'building') state.drawKind = 'building'; if ((t === 'polygon' || t === 'rectangle' || t === 'circle') && state.drawKind !== 'hole') state.drawKind = 'region'; notify(); }
 
-// Draft recovery. It only covers an accidental close; the project file is the real save.
-let draftTimer = 0;
-export function saveDraft() { clearTimeout(draftTimer); draftTimer = window.setTimeout(() => { if (!state.dirty) return; const p = state.project, s = JSON.stringify(p.mission?.origin === 'auto' ? { ...p, mission: null } : p); if (s.length < 3e6) write('draft', s); }, 800); }
+// Draft recovery. It only covers an accidental close; the project file is the real save. Large pictures and grids do not fit in browser storage and are left out.
+const LIMIT = 4e6; let draftTimer = 0;
+export function saveDraft() { clearTimeout(draftTimer); draftTimer = window.setTimeout(() => { if (!state.dirty) return; const p = state.project, base = p.mission?.origin === 'auto' ? { ...p, mission: null } : p; for (const [i, q] of [base, { ...base, layers: base.layers.filter(l => l.kind !== 'image') }, { ...base, layers: base.layers.filter(l => l.kind !== 'image'), terrain: [] }].entries()) { const s = JSON.stringify(q); if (s.length < LIMIT && write('draft', s)) { write('draft-partial', i ? '1' : '0'); return; } } }, 800); }
+export const draftPartial = () => { try { return localStorage.getItem('airmapper.draft-partial') === '1'; } catch { return false; } };
 export function clearDraft() { clearTimeout(draftTimer); try { localStorage.removeItem('airmapper.draft'); } catch { /* storage is off */ } }
 export const readDraft = () => { try { return localStorage.getItem('airmapper.draft'); } catch { return null; } };

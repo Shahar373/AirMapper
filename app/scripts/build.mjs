@@ -10,7 +10,9 @@ rmSync(out, { recursive: true, force: true }); for (const d of ['', 'js', 'css',
 const worker = (await build({ ...base, entryPoints: ['node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs'], write: false })).outputFiles[0].text;
 await build({ ...base, outfile: out + 'vendor/maplibre-gl.js', stdin: { resolveDir: root, contents: `import * as m from 'maplibre-gl'; import w from 'worker-text'; m.setWorkerUrl(URL.createObjectURL(new Blob([w], { type: 'text/javascript' }))); window.maplibregl = m;` },
   plugins: [{ name: 'worker-text', setup(b) { b.onResolve({ filter: /^worker-text$/ }, () => ({ path: 'w', namespace: 'w' })); b.onLoad({ filter: /.*/, namespace: 'w' }, () => ({ contents: worker, loader: 'text' })); } }] });
-await build({ ...base, entryPoints: ['src/ui/main.ts'], outfile: out + 'js/airmapper.js' });
+const jobs = (await build({ ...base, entryPoints: ['src/ui/worker.ts'], write: false })).outputFiles[0].text, text = (name, code) => ({ name, setup(b) { b.onResolve({ filter: new RegExp(`^${name}$`) }, () => ({ path: name, namespace: name })); b.onLoad({ filter: /.*/, namespace: name }, () => ({ contents: code, loader: 'text' })); } });
+await build({ ...base, entryPoints: ['src/ui/main.ts'], outfile: out + 'js/airmapper.js', plugins: [text('worker-code', jobs)] });
+for (const f of ['generator.html', 'litchi-fixtures.js']) { mkdirSync(out + 'field-tests', { recursive: true }); copyFileSync(`../fixtures/litchi/${f}`, `${out}field-tests/${f}`); }
 copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl.css', out + 'vendor/maplibre-gl.css'); copyFileSync('static/airmapper.css', out + 'css/airmapper.css'); copyFileSync('static/index.html', out + 'index.html'); cpSync('static/assets', out + 'assets', { recursive: true });
 if (existsSync('static/README_HE.html')) copyFileSync('static/README_HE.html', out + 'README_HE.html');
 const lock = JSON.parse(readFileSync('package-lock.json')).packages, runtime = Object.entries(lock).filter(([k, v]) => k.startsWith('node_modules/') && !v.dev && !v.optional);

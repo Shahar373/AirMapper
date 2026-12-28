@@ -1,4 +1,5 @@
 import type { Issue, Mission, Project } from './types.ts';
+import { isStructure } from './structures.ts';
 import { CAMERAS } from './defaults.ts';
 import { projectFrame, planHeight } from './planner.ts';
 import { comparePlan, predictCaptures } from './execution.ts';
@@ -24,6 +25,8 @@ export function analyse(p: Project, extra: Issue[] = [], cells = 1500) {
   const cov = hasRegion && predicted.captures.length ? coverage(p, predicted.captures, f, cells) : null;
   const overlaps = m.origin === 'auto' ? m.passes.map(q => ({ pass: q, overlap: q.distanceM === undefined ? passOverlap(p, q, q.minHeightM ?? planHeight(p.settings)) : null })) : [], evaluations = m.origin !== 'manual' ? m.passes.map(q => evaluatePass(p, q)) : [];
   const legs = legHeights(p, m, f), returns = analyseReturns(p, m, f, sim), issues = [...pre, ...missionIssues(p, m, f, { predicted, comparison, battery, coverage: cov, sim, returns, legs, evaluations })];
-  return { ...base, mission: m as Mission | null, sim, battery, predicted, comparison, coverage: cov, overlaps, evaluations, returns, legs, feasibility: feasibility(sim, battery, issues), issues };
+  // A structure mission is judged by its walls, so its GSD is the coarsest planned facade GSD.
+  const wallGsd = isStructure(p.settings.type) ? evaluations.filter(e => e.pass.distanceM !== undefined).flatMap(e => e.angles.map(a => a.gsdCm / 100)) : [];
+  return { ...base, ...(wallGsd.length ? { gsd: Math.max(...wallGsd) } : {}), mission: m as Mission | null, sim, battery, predicted, comparison, coverage: cov, overlaps, evaluations, returns, legs, feasibility: feasibility(sim, battery, issues), issues };
 }
 export type Analysis = ReturnType<typeof analyse>;

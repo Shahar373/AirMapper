@@ -27,7 +27,7 @@ export const defaultSettings = (): Settings => ({
   bearing: null, entry: 'auto', oneWay: false, marginM: 0, turnM: 5, heading: 'course', headingDeg: 0,
   transitSpeed: 8, settleS: 2, cameraDelayS: 1, noFlyMarginM: 5, obstacleMarginM: 10, horizontalUncertaintyM: 1.5, maxRelativeM: null, maxAmslM: null, optimizeFor: 'energy',
   altitudeMode: 'region', terrainToleranceM: 2, profile: [],
-  secondPitch: -60, ratio: 2, triplePitches: [-90, -65, -45], stopPitches: [-90, -60], stopYaws: [0], customPattern: '-90,-90,-60|-90', patternMode: 'legstart',
+  secondPitch: -60, ratio: 2, triplePitches: [-90, -65, -45], stopPitches: [-90, -60], stopYaws: [0], customPattern: '-90 -90 -60 / -90', patternMode: 'legstart',
   gimbalRate: 60, gimbalSettleS: 0.3, triggerLatencyS: 0.3, selectiveBufferM: 15, facadeTarget: 0.9,
   targetId: null, standoffM: null, facadeGsdCm: 0.8, facadeFront: 0.75, facadeSide: 0.6, levels: null, lowestM: 8, facadePitch: -15, facades: null, roofHeightM: null, corridorMinLines: 2,
 });

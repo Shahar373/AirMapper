@@ -1,15 +1,17 @@
 import type * as ML from 'maplibre-gl';
-import type { Area, LL, XY } from '../core/types.ts';
+import type { Area, LL, MapLayer, XY } from '../core/types.ts';
 import { circleRing, dist, inRing, localFrame, ringArea } from '../core/geo.ts';
 import { footprint } from '../core/camera.ts';
 import { CAMERAS } from '../core/defaults.ts';
 import { insertWaypoint } from '../core/edit.ts';
-import { areaText, lengthText } from '../i18n.ts';
-import { select, selectWaypoint, setMission, setPrefs, state, update, type Basemap, type Prefs } from './store.ts';
-import { finishDraft, mapClick } from './draw.ts';
+import { diagnose, tileAt, type Diagnosis } from '../io/online.ts';
+import { CELL_LAYERS, CLEARANCE, FACADE, legClearance, SHADOW, shadows } from './overlays.ts';
+import { areaText, lengthText, val } from '../i18n.ts';
+import { notify, select, selectWaypoint, setMission, setPrefs, state, update, type Basemap, type Prefs } from './store.ts';
+import { corridorRing, finishDraft, mapClick } from './draw.ts';
 
 declare const maplibregl: typeof ML;
-export const COLORS: Record<string, string> = { region: '#19b5ff', nocapture: '#f2b134', nofly: '#ff4d5e', obstacle: '#c77dff' };
+export const COLORS: Record<string, string> = { region: '#19b5ff', nocapture: '#f2b134', nofly: '#ff4d5e', obstacle: '#c77dff', building: '#d9a066' };
 const ROUTE: Record<string, string> = { capture: '#22d3ee', turn: '#94a9c4', transit: '#94a9c4', outbound: '#7bd88f', return: '#7bd88f' };
 let map: ML.Map | null = null, cv: HTMLCanvasElement, g: CanvasRenderingContext2D, onStatus: (s: 'ok' | 'failed' | 'tiles') => void = () => {}, styleOk = false, req = 0;
 export const getMap = () => map;
@@ -38,10 +40,24 @@ export function initMap(el: HTMLElement, status: typeof onStatus): boolean {
   cv = document.createElement('canvas'); cv.className = 'overlay'; map.getCanvasContainer().appendChild(cv); // Drawn by the CPU on purpose: on computers without a graphics card this measured 3 to 7 times faster per frame.
   g = cv.getContext('2d', { willReadFrequently: true })!;
   map.on('render', draw); map.on('resize', draw); let tileErrors = 0;
-  map.on('error', () => { if (styleOk && ++tileErrors === 4) onStatus('tiles'); }); map.on('styledata', () => { tileErrors = 0; });
+  map.on('error', e => { const id = (e as unknown as { sourceId?: string }).sourceId; if (id?.startsWith('user-')) { if (!layerState.has(id.slice(5))) void inspect(id.slice(5)); return; } if (styleOk && ++tileErrors === 4) onStatus('tiles'); }); map.on('styledata', () => { tileErrors = 0; syncLayers(); });
   map.on('moveend', () => { const c = map!.getCenter(), view = { center: [c.lng, c.lat] as [number, number], zoom: map!.getZoom() }; state.prefs.view = view; clearTimeout(viewTimer); viewTimer = window.setTimeout(() => setPrefs({ view }), 600); });
   interactions(map); return true;
 }
+/** Result of the last test of a user layer; a layer without a problem has no entry. */
+export const layerState = new Map<string, Diagnosis>(); const seen = new Map<string, string>();
+/** Loads one tile of a layer by itself to find out why the map shows nothing. */
+export async function inspect(id: string): Promise<void> { const l = state.project.layers.find(x => x.id === id); if (!l || l.kind === 'image' || !map) return; layerState.set(id, { code: 'ok' }); const c = map.getCenter(), d = await diagnose(tileAt(l.url, { lat: c.lat, lon: c.lng }, Math.min(l.maxZoom, map.getZoom() + 1)), fetch, navigator.onLine); layerState.set(id, d); notify(); }
+/** Puts the project's picture and tile layers on the map, in the order of the list: the first is on top. */
+export function syncLayers() {
+  if (!map || !map.style || !map.getStyle()) return; const want = [...state.project.layers].filter(l => l.visible).reverse(), ids = new Set(want.map(l => 'user-' + l.id));
+  try {
+    for (const l of map.getStyle().layers) if (l.id.startsWith('user-') && (!ids.has(l.id) || seen.get(l.id) !== sign(want.find(w => 'user-' + w.id === l.id)!))) { map.removeLayer(l.id); map.removeSource(l.id); }
+    for (const l of want) { const id = 'user-' + l.id; if (!map.getSource(id)) { map.addSource(id, l.kind === 'image' ? { type: 'image', url: l.url, coordinates: l.corners!.map(c => [c.lon, c.lat]) as [[number, number], [number, number], [number, number], [number, number]] } : { type: 'raster', tiles: [l.url], tileSize: 256, maxzoom: l.maxZoom, attribution: escape(l.attribution) }); map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': l.opacity, 'raster-fade-duration': 0 } }); seen.set(id, sign(l)); } else if (map.getPaintProperty(id, 'raster-opacity') !== l.opacity) map.setPaintProperty(id, 'raster-opacity', l.opacity); }
+    const order = map.getStyle().layers.map(l => l.id).filter(i => i.startsWith('user-')); if (order.join() !== want.map(l => 'user-' + l.id).join()) for (const l of want) map.moveLayer('user-' + l.id);
+  } catch { /* The style is still loading; styledata calls this again. */ }
+}
+const sign = (l: MapLayer) => `${l.url.length}${l.url.slice(0, 300)}|${l.maxZoom}|${l.attribution}`;
 let viewTimer = 0, frame = 0;
 export const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); };
 const px = (p: LL): XY => { const q = map!.project([p.lon, p.lat]); return [q.x, q.y]; };
@@ -50,7 +66,7 @@ export function fit(points?: LL[]) {
   const p = state.project, pts = points ?? [...p.areas.flatMap(a => a.ring), ...p.pois.map(x => x.at), ...(p.takeoff ? [p.takeoff.at] : []), ...(p.mission?.waypoints.map(w => w.at) ?? [])]; if (!map || !pts.length) return;
   const b = new maplibregl.LngLatBounds(); for (const q of pts) b.extend([q.lon, q.lat]); const box = map.getContainer().getBoundingClientRect(), mid = box.left + box.width / 2; let left = 40, right = 40;
   if (box.width > 1000) for (const id of ['tools', 'inspector', 'mission']) { const r = document.getElementById(id)?.getBoundingClientRect(); if (!r?.width) continue; if (r.left < mid) left = Math.max(left, r.right - box.left + 30); else right = Math.max(right, box.right - r.left + 30); }
-  map.fitBounds(b, { padding: { top: 90, bottom: 80, left, right }, maxZoom: 18.5, duration: 0 });
+  map.fitBounds(b, { padding: { top: 90, bottom: state.prefs.profile ? 290 : 80, left, right }, maxZoom: 18.5, duration: 0 });
 }
 export const goTo = (at: LL) => map?.jumpTo({ center: [at.lon, at.lat], zoom: Math.max(map.getZoom(), 16) });
 
@@ -62,12 +78,13 @@ function draw() {
   if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); const p = state.project, a = state.analysis, m = p.mission, sel = state.selection, pr = state.prefs;
   if (!styleOk) grid(W, H);
-  if (pr.coverage && a?.coverage) { const f = a.frame, s = a.coverage.cellM / 2; for (const c of a.coverage.cells) { g.fillStyle = c.views === 0 ? 'rgba(255,50,70,.6)' : c.views < 3 ? 'rgba(255,190,40,.5)' : `rgba(20,${150 + Math.min(80, c.views * 3)},130,${Math.min(0.55, 0.22 + c.views * 0.012)})`; g.beginPath(); path(([[-s, -s], [s, -s], [s, s], [-s, s]] as XY[]).map(d => px(f.ll([c.xy[0] + d[0], c.xy[1] + d[1]])))); g.fill(); } }
+  if (a && pr.cells.length) cells(a);
   for (const q of p.areas) {
     const on = sel.kind === 'area' && sel.id === q.id, col = COLORS[q.kind]!; g.beginPath(); path(q.ring.map(px)); for (const o of q.holes) path(o.map(px));
     g.fillStyle = col + (q.kind === 'region' ? '1f' : '3d'); g.fill('evenodd'); g.strokeStyle = col; g.lineWidth = on ? 3 : 2; g.setLineDash(q.kind === 'nocapture' ? [8, 5] : []); g.stroke(); g.setLineDash([]);
-    if (q.kind !== 'region') { const c = q.ring.map(px), x = c.reduce((s, z) => s + z[0], 0) / c.length, y = c.reduce((s, z) => s + z[1], 0) / c.length; label(q.name, x, y, col + 'd9'); }
+    if (q.corridor && on) { g.beginPath(); path(q.corridor.line.map(px), false); g.setLineDash([3, 4]); g.lineWidth = 1.5; g.stroke(); g.setLineDash([]); }
   }
+  if (a && pr.cells.includes('facade')) walls(a);
   const shots = a?.predicted?.captures ?? []; let shown: Set<number> | null = null;
   if (m && state.wps.size) { shown = new Set(); m.waypoints.forEach((w, i) => { if (state.wps.has(w.id)) shown!.add(i); }); }
   if (a && shots.length && (pr.footprints || shown)) {
@@ -75,19 +92,29 @@ function draw() {
     g.lineWidth = 1; list.forEach((c, i) => { if (i % step) return; const fp = footprint(cam, c.heightM, c.headingDeg, c.pitchDeg); if (!fp) return; const o = f.xy(c.at); g.beginPath(); path(fp.map(q => px(f.ll([q[0] + o[0], q[1] + o[1]])))); g.fillStyle = c.purpose === 'nadir' ? 'rgba(34,211,238,.035)' : 'rgba(255,150,60,.05)'; g.strokeStyle = c.purpose === 'nadir' ? 'rgba(34,211,238,.35)' : 'rgba(255,150,60,.4)'; g.fill(); g.stroke(); });
   }
   if (m) route(W, H, pr.numbers, pr.photos);
+  for (const q of p.areas) if (q.kind !== 'region') { const c = q.ring.map(px), x = c.reduce((s, z) => s + z[0], 0) / c.length, y = c.reduce((s, z) => s + z[1], 0) / c.length; label(q.kind === 'building' || q.kind === 'obstacle' ? `\u2068${q.name}\u2069 · ${q.obstacleHeight?.valueM == null ? '?' : val(q.obstacleHeight.valueM, 'm', 0)}` : q.name, x, y); }
   for (const o of p.pois) { const [x, y] = px(o.at), on = sel.kind === 'poi' && sel.id === o.id; g.beginPath(); g.arc(x, y, on ? 11 : 9, 0, 7); g.fillStyle = '#ffb020'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#1b1200'; g.font = '700 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', x, y + 0.5); label(o.name, x, y - 20); }
   if (p.takeoff) { const [x, y] = px(p.takeoff.at); g.beginPath(); g.arc(x, y, 12, 0, 7); g.fillStyle = '#1fa463'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = sel.kind === 'takeoff' ? 3.5 : 2; g.stroke(); g.fillStyle = '#fff'; g.font = '700 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', x, y + 0.5); }
   if (sel.kind === 'area' && state.tool === 'select') { const q = p.areas.find(x => x.id === sel.id); if (q) handles(q); }
+  if (state.probe !== null && a?.legs) { const l = a.legs.find(x => x.samples.length && state.probe! <= x.samples[x.samples.length - 1]!.d); if (l) { const s = l.samples.find(x => x.d >= state.probe!)!, z = px(a.frame.ll(s.q)); dot(z, 7, '#ffd166'); } }
   drafting(); if (box) { g.setLineDash([5, 4]); g.strokeStyle = '#fff'; g.strokeRect(box[0], box[1], box[2] - box[0], box[3] - box[1]); g.setLineDash([]); }
 }
+/** Cell layers. With several on at once every cell is divided into stripes, so none hides another. */
+function cells(a: typeof state.analysis) {
+  const f = a.frame, on = CELL_LAYERS.filter(l => state.prefs.cells.includes(l.id)), c = a.coverage;
+  if (c && on.length) { const s = c.cellM / 2, w = c.cellM / on.length, paths = new Map<string, Path2D>(), k = on.map(l => l.classes()); for (const q of c.cells) on.forEach((l, i) => { const col = k[i]![l.of(q)]!.color, d = paths.get(col) ?? paths.set(col, new Path2D()).get(col)!, x0 = q.xy[0] - s + i * w, y0 = q.xy[1] - s; [[x0, y0], [x0 + w, y0], [x0 + w, y0 + 2 * s], [x0, y0 + 2 * s]].forEach((z, n) => { const v = px(f.ll(z as XY)); n ? d.lineTo(v[0], v[1]) : d.moveTo(v[0], v[1]); }); d.closePath(); }); g.globalAlpha = 0.62; for (const [col, d] of paths) { g.fillStyle = col; g.fill(d); } g.globalAlpha = 1; }
+  if (state.prefs.cells.includes('shadow')) { g.fillStyle = SHADOW.color; g.globalAlpha = 0.5; for (const q of shadows()) { g.beginPath(); path(q.ring.map(z => px(f.ll(z)))); for (const o of q.holes) path(o.map(z => px(f.ll(z)))); g.fill('evenodd'); } g.globalAlpha = 1; }
+}
+function walls(a: typeof state.analysis) { const w = a.coverage?.facades; if (!w) return; const k = FACADE.classes(); g.lineCap = 'round'; w.walls.forEach((q, i) => { const u = px(a.frame.ll([q.a[0] + q.normal[0] * 0.6, q.a[1] + q.normal[1] * 0.6])), v = px(a.frame.ll([q.b[0] + q.normal[0] * 0.6, q.b[1] + q.normal[1] * 0.6])); g.beginPath(); g.moveTo(...u); g.lineTo(...v); g.strokeStyle = '#0008'; g.lineWidth = 9; g.stroke(); g.strokeStyle = k[FACADE.of(w.byWall[i]!.share3)]!.color; g.lineWidth = 6; g.stroke(); }); g.lineCap = 'butt'; }
 function route(W: number, H: number, numbers: boolean, photos: boolean) {
   const p = state.project, m = p.mission!, a = state.analysis, pts = m.waypoints.map(w => px(w.at)), kinds = a?.mission ? a : null; g.lineJoin = 'round';
   const seg = (u: XY, v: XY, col: string, w: number, dash: number[] = []) => { g.beginPath(); g.moveTo(...u); g.lineTo(...v); g.setLineDash(dash); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = w + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
   if (p.takeoff && pts.length) { const h = px(p.takeoff.at); seg(h, pts[0]!, ROUTE.outbound!, 1.5, [6, 5]); seg(pts[pts.length - 1]!, h, ROUTE.return!, 1.5, [2, 5]); }
   if (p.takeoff && state.prefs.returns && kinds?.returns) { const h = px(p.takeoff.at); for (const x of kinds.returns.paths) if (pts[x.waypoint]) seg(pts[x.waypoint]!, h, x.status === 'conflict' ? '#ff5468' : x.status === 'unknown' ? '#ffc04d' : '#3ecf8e', 1.6, [10, 6]); }
+  const clear = state.prefs.cells.includes('clearance') && a?.mission ? legClearance(a) : null, ck = CLEARANCE.classes(), colour = new Map<number, string>(); if (clear) a.legs.forEach((l, i) => { if (l.from >= 0 && l.to >= 0) colour.set(l.from, ck[CLEARANCE.of(clear[i]!)]!.color); });
   for (let i = 0; i < pts.length - 1; i++) {
     const cap = m.waypoints[i]!.trigger.kind !== 'none' || m.waypoints[i]!.role === 'stop' && m.waypoints[i + 1]!.role === 'stop', pitch = m.waypoints[i]!.pitch, obl = pitch.mode === 'fixed' && pitch.deg > -85; const u = pts[i]!, v = pts[i + 1]!;
-    seg(u, v, cap ? obl ? '#ff9a3c' : ROUTE.capture! : ROUTE.transit!, cap ? 2.6 : 1.6); const L = Math.hypot(v[0] - u[0], v[1] - u[1]);
+    seg(u, v, colour.get(i) ?? (cap ? obl ? '#ff9a3c' : ROUTE.capture! : ROUTE.transit!), clear ? 4 : cap ? 2.6 : 1.6); const L = Math.hypot(v[0] - u[0], v[1] - u[1]);
     if (L > 60) { const an = Math.atan2(v[1] - u[1], v[0] - u[0]), x = (u[0] + v[0]) / 2, y = (u[1] + v[1]) / 2; g.save(); g.translate(x, y); g.rotate(an); g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.restore(); }
   }
   const shots = kinds?.predicted?.captures ?? [];
@@ -102,7 +129,7 @@ function route(W: number, H: number, numbers: boolean, photos: boolean) {
 }
 function handles(q: Area) {
   if (q.shape) { const c = px(q.shape.center), e = px(q.ring[Math.floor(q.ring.length / 4)]!); for (const z of [c, e]) dot(z, 6, '#fff'); return; }
-  for (const r of [q.ring, ...q.holes]) r.forEach((v, i) => { const n = r[(i + 1) % r.length]!, a = px(v), b = px(n); dot(a, 6, '#fff'); if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 40) dot([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 4, '#19b5ff'); });
+  for (const [k, r] of (q.corridor ? [q.corridor.line] : [q.ring, ...q.holes]).entries()) r.forEach((v, i) => { if (q.corridor && !k && i === r.length - 1) { dot(px(v), 6, '#fff'); return; } const n = r[(i + 1) % r.length]!, a = px(v), b = px(n); dot(a, 6, '#fff'); if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 40) dot([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 4, '#19b5ff'); });
 }
 const dot = (z: XY, r: number, fill: string) => { g.beginPath(); g.arc(z[0], z[1], r, 0, 7); g.fillStyle = fill; g.fill(); g.strokeStyle = '#0f7fd6'; g.lineWidth = 2; g.stroke(); };
 function drafting() {
@@ -125,7 +152,7 @@ let box: [number, number, number, number] | null = null;
 const close = (a: XY, b: XY, r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= r;
 function hit(q: XY): Hit {
   const p = state.project, s = state.selection;
-  if (s.kind === 'area') { const a = p.areas.find(x => x.id === s.id); if (a) { if (a.shape) { if (close(px(a.shape.center), q, 9)) return { kind: 'centre' }; if (close(px(a.ring[Math.floor(a.ring.length / 4)]!), q, 9)) return { kind: 'edge' }; } else { const rs = [a.ring, ...a.holes]; for (let k = 0; k < rs.length; k++) { const r = rs[k]!; for (let i = 0; i < r.length; i++) if (close(px(r[i]!), q, 9)) return { kind: 'vertex', ring: k, i }; for (let i = 0; i < r.length; i++) { const u = px(r[i]!), v = px(r[(i + 1) % r.length]!); if (close([(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], q, 7) && !close(u, v, 40)) return { kind: 'mid', ring: k, i }; } } } } }
+  if (s.kind === 'area') { const a = p.areas.find(x => x.id === s.id); if (a) { if (a.shape) { if (close(px(a.shape.center), q, 9)) return { kind: 'centre' }; if (close(px(a.ring[Math.floor(a.ring.length / 4)]!), q, 9)) return { kind: 'edge' }; } else { const rs = a.corridor ? [a.corridor.line] : [a.ring, ...a.holes]; for (let k = 0; k < rs.length; k++) { const r = rs[k]!; for (let i = 0; i < r.length; i++) if (close(px(r[i]!), q, 9)) return { kind: 'vertex', ring: k, i }; for (let i = 0; i < r.length - (a.corridor ? 1 : 0); i++) { const u = px(r[i]!), v = px(r[(i + 1) % r.length]!); if (close([(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], q, 7) && !close(u, v, 40)) return { kind: 'mid', ring: k, i }; } } } } }
   if (p.takeoff && close(px(p.takeoff.at), q, 13)) return { kind: 'takeoff' };
   const w = p.mission?.waypoints ?? []; let b = -1, bd = 12; for (let i = 0; i < w.length; i++) { const z = px(w[i]!.at), d = Math.hypot(z[0] - q[0], z[1] - q[1]) - (state.wps.has(w[i]!.id) ? 3 : 0); if (d < bd) { bd = d; b = i; } } if (b >= 0) return { kind: 'wp', i: b };
   for (const o of p.pois) if (close(px(o.at), q, 12)) return { kind: 'poi', id: o.id };
@@ -154,7 +181,7 @@ function interactions(mp: ML.Map) {
     else if (h.kind === 'poi') { if (first) select({ kind: 'poi', id: h.id }); update(o => ({ ...o, pois: o.pois.map(x => x.id === h.id ? { ...x, at: p } : x) }), d.tag); }
     else if (s.kind === 'area') {
       if (h.kind === 'centre') setArea(s.id, a => ({ ...a, ...circle(p, a.shape!.radiusM) }), d.tag); else if (h.kind === 'edge') setArea(s.id, a => ({ ...a, ...circle(a.shape!.center, Math.max(1, dist([0, 0], localFrame(a.shape!.center).xy(p)))) }), d.tag);
-      else if (h.kind === 'vertex' || h.kind === 'mid') { setArea(s.id, a => { const rs = [a.ring, ...a.holes].map((r, k) => k !== h.ring ? r : h.kind === 'mid' ? [...r.slice(0, h.i + 1), p, ...r.slice(h.i + 1)] : r.map((v, i) => i === h.i ? p : v)); return { ...a, ring: rs[0]!, holes: rs.slice(1) }; }, d.tag); if (h.kind === 'mid') d.hit = { kind: 'vertex', ring: h.ring, i: h.i + 1 }; }
+      else if (h.kind === 'vertex' || h.kind === 'mid') { setArea(s.id, a => { if (a.corridor) { const c = a.corridor, mid = h.kind === 'mid', line = mid ? [...c.line.slice(0, h.i + 1), p, ...c.line.slice(h.i + 1)] : c.line.map((v, i) => i === h.i ? p : v), widths = c.widths && mid ? [...c.widths.slice(0, h.i + 1), (c.widths[h.i]! + c.widths[h.i + 1]!) / 2, ...c.widths.slice(h.i + 1)] : c.widths; return { ...a, corridor: { ...c, line, widths }, ring: corridorRing(line, c.widthM, widths) }; } const rs = [a.ring, ...a.holes].map((r, k) => k !== h.ring ? r : h.kind === 'mid' ? [...r.slice(0, h.i + 1), p, ...r.slice(h.i + 1)] : r.map((v, i) => i === h.i ? p : v)); return { ...a, ring: rs[0]!, holes: rs.slice(1) }; }, d.tag); if (h.kind === 'mid') d.hit = { kind: 'vertex', ring: h.ring, i: h.i + 1 }; }
     }
   });
   const up = (e: ML.MapMouseEvent) => {
@@ -164,5 +191,5 @@ function interactions(mp: ML.Map) {
   mp.on('mouseup', up);
   mp.on('click', e => { if (swallow) { swallow = false; return; } if (state.tool !== 'select') { mapClick(at(e), state.draft.length > 2 && close(px(state.draft[0]!), [e.point.x, e.point.y], 10)); return; } const h = hit([e.point.x, e.point.y]); if (h?.kind === 'area') select({ kind: 'area', id: h.id }); else if (!h) select({ kind: 'none' }); });
   mp.on('dblclick', e => { if (state.tool !== 'select') { if (state.draft.length > 1) state.draft = state.draft.slice(0, -1); finishDraft(); return; } const m = state.project.mission; if (!m) return; const q: XY = [e.point.x, e.point.y], w = m.waypoints.map(x => px(x.at)); for (let i = 0; i < w.length - 1; i++) { const a = w[i]!, b = w[i + 1]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 24) continue; const k = ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / L / L; if (k > 0.1 && k < 0.9 && close(q, [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])], 6)) { setMission(x => insertWaypoint(x, i + 1, at(e))); return; } } });
-  mp.on('contextmenu', e => { const h = hit([e.point.x, e.point.y]), s = state.selection; if (state.tool === 'select' && h?.kind === 'vertex' && s.kind === 'area') setArea(s.id, a => { const rs = [a.ring, ...a.holes].map((r, k) => k === h.ring && r.length > 3 ? r.filter((_, i) => i !== h.i) : r); return { ...a, ring: rs[0]!, holes: rs.slice(1) }; }, ''); });
+  mp.on('contextmenu', e => { const h = hit([e.point.x, e.point.y]), s = state.selection; if (state.tool === 'select' && h?.kind === 'vertex' && s.kind === 'area') setArea(s.id, a => { if (a.corridor) { const c = a.corridor; if (c.line.length < 3) return a; const line = c.line.filter((_, i) => i !== h.i), widths = c.widths?.filter((_, i) => i !== h.i) ?? null; return { ...a, corridor: { ...c, line, widths }, ring: corridorRing(line, c.widthM, widths) }; } const rs = [a.ring, ...a.holes].map((r, k) => k === h.ring && r.length > 3 ? r.filter((_, i) => i !== h.i) : r); return { ...a, ring: rs[0]!, holes: rs.slice(1) }; }, ''); });
 }

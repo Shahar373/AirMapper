@@ -2,7 +2,7 @@
 import type { Area, LL } from '../core/types.ts';
 import { newArea, newId, unknownHeight } from '../core/defaults.ts';
 import { emptyMission, insertWaypoint, newWaypoint } from '../core/edit.ts';
-import { circleRing, dist, inRing, localFrame, ringArea } from '../core/geo.ts';
+import { circleRing, corridor, dist, inRing, localFrame, ringArea, union, type Poly } from '../core/geo.ts';
 import { planHeight } from '../core/planner.ts';
 import { t } from '../i18n.ts';
 import { notify, select, setTool, state, update } from './store.ts';
@@ -10,11 +10,18 @@ import { toast } from './toast.ts';
 import { redraw } from './map.ts';
 import { lineDialog } from './dialogs.ts';
 
+/** Outline of a corridor. With one width per vertex the sides run straight between them. */
+export function corridorRing(line: LL[], width: number, widths: number[] | null): LL[] {
+  const f = localFrame(line[0]!), xy = line.map(f.xy); if (!widths) return corridor(xy, width).ring.map(f.ll);
+  const parts: Poly[] = []; for (let i = 0; i < xy.length - 1; i++) { const a = xy[i]!, b = xy[i + 1]!, L = dist(a, b); if (L < 0.01) continue; const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L] as const, u = widths[i]! / 2, v = widths[i + 1]! / 2; parts.push({ ring: [[a[0] + n[0] * u, a[1] + n[1] * u], [b[0] + n[0] * v, b[1] + n[1] * v], [b[0] - n[0] * v, b[1] - n[1] * v], [a[0] - n[0] * u, a[1] - n[1] * u]], holes: [] }); if (i) parts.push({ ring: Array.from({ length: 16 }, (_, k) => [a[0] + u * Math.cos(k * Math.PI / 8), a[1] + u * Math.sin(k * Math.PI / 8)]), holes: [] }); }
+  return union(parts).sort((a, b) => Math.abs(ringArea(b.ring)) - Math.abs(ringArea(a.ring)))[0]!.ring.map(f.ll);
+}
+export function addCorridor(line: LL[], widthM: number) { addArea(corridorRing(line, widthM, null), 'region', undefined, { line, widthM, widths: null }); }
 const nextName = (kind: Area['kind']) => { const n = state.project.areas.filter(a => a.kind === kind).length + 1; return `${t('kind-' + kind)} ${n}`; };
-export function addArea(ring: LL[], kind = state.drawKind, shape?: Area['shape']) {
+export function addArea(ring: LL[], kind = state.drawKind, shape?: Area['shape'], cor?: Area['corridor']) {
   if (ring.length < 3 || Math.abs(ringArea(ring.map(localFrame(ring[0]!).xy))) < 0.5) { toast(t('too-few-points'), 'warning'); return; }
   if (kind === 'hole') { const host = state.project.areas.find(a => a.kind === 'region' && ring.every(q => inRing([q.lon, q.lat], a.ring.map(z => [z.lon, z.lat])))); if (!host) { toast(t('hole-outside'), 'warning'); return; } update(p => ({ ...p, areas: p.areas.map(a => a.id === host.id ? { ...a, holes: [...a.holes, ring] } : a) })); setTool('select'); select({ kind: 'area', id: host.id }); return; }
-  const a: Area = { ...newArea(kind, nextName(kind), ring), ...(shape ? { shape } : {}) }; update(p => ({ ...p, areas: [...p.areas, a] })); setTool('select'); select({ kind: 'area', id: a.id });
+  const a: Area = { ...newArea(kind, nextName(kind), ring), ...(shape ? { shape } : {}), ...(cor ? { corridor: cor } : {}) }; update(p => ({ ...p, areas: [...p.areas, a] })); setTool('select'); select({ kind: 'area', id: a.id });
 }
 export function addWaypoint(at: LL) {
   const s = state.project.settings; update(p => { const m = p.mission ?? emptyMission(), n = m.waypoints.length, last = m.waypoints[n - 1]; return { ...p, settings: p.mission ? p.settings : { ...p.settings, type: 'manual' }, mission: last ? insertWaypoint(m, n, at, last) : { ...m, waypoints: [newWaypoint(at, Math.round(planHeight(s) * 10) / 10, s.speed ?? 5)] } }; });

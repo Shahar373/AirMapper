@@ -3,8 +3,10 @@ import { parseCoordinate } from '../io/coords.ts';
 import { parseProject } from '../io/project.ts';
 import { h, icon, render } from './dom.ts';
 import { finishDraft, mapClick } from './draw.ts';
-import { clearDraft, notify, onChange, readDraft, redo, saveDraft, select, setPrefs, setTool, settle, state, undo, type DrawKind, type Tool } from './store.ts';
-import { fit, getMap, goTo, initMap, redraw, setBasemap } from './map.ts';
+import { clearDraft, draftPartial, notify, onChange, readDraft, redo, saveDraft, select, setPrefs, setTool, settle, state, undo, type DrawKind, type Tool } from './store.ts';
+import { profileDock } from './profile.ts';
+import { view3dDialog } from './view3d.ts';
+import { fit, getMap, goTo, initMap, redraw, setBasemap, syncLayers } from './map.ts';
 import { inspector, missionPanel, removeArea, removePoi, removeWaypoints, verdict } from './panels.ts';
 import { confirmDialog, exportDialog, settingsDialog, validUrl } from './dialogs.ts';
 import { newFile, openFile, openProject, pick, save } from './files.ts';
@@ -12,17 +14,17 @@ import { toast } from './toast.ts';
 import { update } from './store.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
-const TOOLS: Tool[] = ['select', 'polygon', 'rectangle', 'circle', 'line', 'waypoint', 'poi', 'takeoff', 'exclusion', 'distance', 'area'];
+const TOOLS: Tool[] = ['select', 'polygon', 'rectangle', 'circle', 'line', 'waypoint', 'poi', 'takeoff', 'building', 'exclusion', 'distance', 'area'];
 const bar = (key: string, run: () => void, o: { text?: boolean; kind?: string; disabled?: boolean; title?: string } = {}) => h('button.tb', { type: 'button', key: 'tb-' + key, class: o.kind ?? '', title: o.title ?? t(key), 'aria-label': t(key), disabled: o.disabled, onClick: run }, icon(key, 19), o.text && h('span', {}, t(key)));
 function toolbar() {
   const p = state.project;
-  render($('toolbar'), h('div.brand', {}, h('img', { src: 'assets/icon.svg', alt: '', width: 26, height: 26 }), h('b', {}, 'AirMapper')), h('div.group', {}, bar('new', newFile, { text: true }), bar('open', () => pick('.json,.airmapper.json'), { text: true }), bar('save', save, { text: true }), bar('import', () => pick('.csv,.kml,.kmz,.geojson,.json'), { text: true }), bar('export', exportDialog, { text: true, kind: 'primary', disabled: !p.mission?.waypoints.length })), h('div.group', {}, bar('undo', undo, { disabled: !state.undo.length, title: `${t('undo')} (Ctrl+Z)` }), bar('redo', redo, { disabled: !state.redo.length, title: `${t('redo')} (Ctrl+Y)` })),
-    h('div.title', {}, h('input', { key: 'name', type: 'text', dir: 'auto', 'aria-label': t('name'), value: p.name, placeholder: t('untitled'), onChange: (e: Event) => update(q => ({ ...q, name: (e.target as HTMLInputElement).value.trim() })) }), state.dirty && h('span.dot', { title: t('unsaved'), role: 'img', 'aria-label': t('unsaved') })), h('div.group.end', {}, bar('settings', settingsDialog), h('button.tb', { type: 'button', key: 'tb-lang', onClick: () => setPrefs({ lang: state.prefs.lang === 'he' ? 'en' : 'he' }) }, icon('language', 19), h('span', {}, t('language'))), bar('theme', () => setPrefs({ theme: state.prefs.theme === 'dark' ? 'light' : 'dark' }))));
+  render($('toolbar'), h('div.brand', {}, h('img', { src: 'assets/icon.svg', alt: '', width: 26, height: 26 }), h('b', {}, 'AirMapper')), h('div.group', {}, bar('new', newFile, { text: true }), bar('open', () => pick('.json,.airmapper.json'), { text: true }), bar('save', save, { text: true }), bar('import', () => pick('.csv,.kml,.kmz,.geojson,.json,.tif,.tiff'), { text: true }), bar('export', exportDialog, { text: true, kind: 'primary', disabled: !p.mission?.waypoints.length })), h('div.group', {}, bar('undo', undo, { disabled: !state.undo.length, title: `${t('undo')} (Ctrl+Z)` }), bar('redo', redo, { disabled: !state.redo.length, title: `${t('redo')} (Ctrl+Y)` })),
+    h('div.title', {}, h('input', { key: 'name', type: 'text', dir: 'auto', 'aria-label': t('name'), value: p.name, placeholder: t('untitled'), onChange: (e: Event) => update(q => ({ ...q, name: (e.target as HTMLInputElement).value.trim() })) }), state.dirty && h('span.dot', { title: t('unsaved'), role: 'img', 'aria-label': t('unsaved') })), h('div.group', {}, bar('profile', () => { setPrefs({ profile: !state.prefs.profile }); if (state.prefs.profile) fit(); }, { disabled: !p.mission?.waypoints.length }), bar('view3d', view3dDialog, { text: true })), h('div.group.end', {}, bar('settings', settingsDialog), h('button.tb', { type: 'button', key: 'tb-lang', onClick: () => setPrefs({ lang: state.prefs.lang === 'he' ? 'en' : 'he' }) }, icon('language', 19), h('span', {}, t('language'))), bar('theme', () => setPrefs({ theme: state.prefs.theme === 'dark' ? 'light' : 'dark' }))));
 }
 function tools() {
   render($('tools'), TOOLS.map(k => h('button.tool', { type: 'button', key: 'tool-' + k, 'aria-pressed': String(state.tool === k), title: t('tool-' + k), 'aria-label': t('tool-' + k), onClick: () => setTool(k) }, icon(k, 21))), h('hr', {}), h('button.tool', { type: 'button', key: 'fit', title: t('fit'), 'aria-label': t('fit'), onClick: () => fit() }, icon('fit', 21)));
   const k = state.tool, el = $('hint'); el.hidden = k === 'select'; if (k === 'select') { render(el); return; }
-  const shape = ['polygon', 'rectangle', 'circle', 'exclusion'].includes(k), kinds: DrawKind[] = k === 'exclusion' ? ['nocapture', 'nofly', 'obstacle'] : ['region', 'nocapture', 'nofly', 'obstacle', 'hole'];
+  const shape = ['polygon', 'rectangle', 'circle', 'exclusion'].includes(k), kinds: DrawKind[] = k === 'exclusion' ? ['nocapture', 'nofly', 'obstacle'] : ['region', 'building', 'nocapture', 'nofly', 'obstacle', 'hole'];
   const add = () => { const i = $('hint-coord') as HTMLInputElement, c = parseCoordinate(i.value); if (!c) { toast(t('coord-bad'), 'warning'); return; } i.value = ''; if (!state.draft.length) goTo(c.at); mapClick(c.at); };
   render(el, h('b', {}, t('tool-' + k)), shape && h('div.seg', { role: 'group', 'aria-label': t('draw-as') }, kinds.map(d => h('button', { type: 'button', key: 'dk-' + d, 'aria-pressed': String(state.drawKind === d), onClick: () => { state.drawKind = d; notify(); redraw(); } }, t('kind-' + d)))), h('span', {}, t('hint-' + (k === 'exclusion' ? 'polygon' : k))), h('div.coord', {}, h('input', { id: 'hint-coord', key: 'hint-coord', dir: 'ltr', type: 'text', placeholder: t('coord-placeholder'), 'aria-label': t('coord-add'), onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.stopPropagation(); add(); } } }), h('button.btn', { type: 'button', key: 'hint-add', onClick: add }, t('add')), !['poi', 'takeoff'].includes(k) && h('button.btn', { type: 'button', key: 'hint-finish', onClick: finishDraft }, t('finish')), h('button.btn', { type: 'button', key: 'hint-cancel', onClick: () => setTool('select') }, t('cancel'))));
 }
@@ -35,7 +37,7 @@ let lastLook = '';
 function all() {
   const p = state.prefs; setLang(p.lang); const look = p.lang + p.theme, d = document.documentElement; d.lang = p.lang; d.dir = p.lang === 'he' ? 'rtl' : 'ltr'; d.dataset.theme = p.theme; document.title = `${state.dirty ? '• ' : ''}${state.project.name || t('untitled')} · AirMapper`;
   toolbar(); tools(); $('mission').hidden = !p.missionOpen; $('inspector').hidden = !p.inspectorOpen; if (p.missionOpen) missionPanel($('mission')); if (p.inspectorOpen) inspector($('inspector'));
-  render($('reopen-mission'), !p.missionOpen && h('button.btn', { type: 'button', key: 'rm', onClick: () => setPrefs({ missionOpen: true }) }, icon('panel', 16), t('mission'))); render($('reopen-inspector'), !p.inspectorOpen && h('button.btn', { type: 'button', key: 'ri', onClick: () => setPrefs({ inspectorOpen: true }) }, icon('layers', 16), t('tab-objects'))); status(); redraw();
+  render($('reopen-mission'), !p.missionOpen && h('button.btn', { type: 'button', key: 'rm', onClick: () => setPrefs({ missionOpen: true }) }, icon('panel', 16), t('mission'))); render($('reopen-inspector'), !p.inspectorOpen && h('button.btn', { type: 'button', key: 'ri', onClick: () => setPrefs({ inspectorOpen: true }) }, icon('layers', 16), t('tab-objects'))); status(); profileDock($('dock')); syncLayers(); redraw();
   if (lastLook && look !== lastLook && p.basemap === 'none') void setBasemap(p); lastLook = look;
 }
 function keys(e: KeyboardEvent) {
@@ -52,8 +54,8 @@ function start() {
   if (!ok) toast(t('no-webgl'), 'error', undefined, true); else if (state.prefs.basemap !== 'custom' || validUrl(state.prefs.customUrl)) void setBasemap(state.prefs);
   document.addEventListener('keydown', keys); addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
   addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (f) void openFile(f); });
-  const d = readDraft(); if (d) { try { const p = parseProject(d); setTimeout(() => confirmDialog(t('restore'), t('recovery', { name: p.name || t('untitled') }), t('restore'), () => { openProject(p); state.dirty = true; saveDraft(); notify(); }, t('discard-draft'), clearDraft)); } catch { clearDraft(); } }
+  const d = readDraft(), partial = draftPartial(); if (d) { try { const p = parseProject(d); setTimeout(() => confirmDialog(t('restore'), t('recovery', { name: p.name || t('untitled') }), t('restore'), () => { openProject(p); state.dirty = true; if (partial) toast(t('draft-partial'), 'warning', undefined, true); saveDraft(); notify(); }, t('discard-draft'), clearDraft)); } catch { clearDraft(); } }
 }
 /** Entry points for automated tests of the packaged application. */
-(window as unknown as { AirMapper: unknown }).AirMapper = { state, map: getMap, openText: (name: string, text: string) => openFile(new File([text], name)) };
+(window as unknown as { AirMapper: unknown }).AirMapper = { state, map: getMap, openText: (name: string, text: string) => openFile(new File([text], name)), openFile };
 start();

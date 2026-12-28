@@ -9,6 +9,7 @@ import { clearDraft, load, notify, state, update } from './store.ts';
 import { issueText } from './panels.ts';
 import { fit } from './map.ts';
 import { toast } from './toast.ts';
+import { rasterFile } from './gis.ts';
 
 export const fileName = (name: string, ext: string) => `${(name || 'airmapper').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().slice(0, 80) || 'airmapper'}.${ext}`;
 export function download(name: string, data: string, type: string) { const url = URL.createObjectURL(new Blob([data], { type: type + ';charset=utf-8' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
@@ -23,6 +24,7 @@ export function pick(accept: string) { const i = document.createElement('input')
 const fail = (e: unknown) => { const x = e as { code?: string; params?: Record<string, string | number> }; toast(x.code && typeof x.code === 'string' ? t('e-' + x.code, x.params) : t('file-failed'), 'error'); };
 /** Opens any supported file. A file that cannot be read leaves the current project untouched. */
 export async function openFile(f: File) {
+  if (/\.g?tiff?$/i.test(f.name)) { void rasterFile(f); return; }
   if (f.size > 50e6) { toast(t('file-large'), 'error'); return; }
   try {
     const n = f.name.toLowerCase();
