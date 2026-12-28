@@ -31,7 +31,7 @@ Last updated: 2026-12-28
 | Phase 1 reference models and CSV fixtures | 36 of 36 pass |
 | Engine, file format, translation, raster and random-mission tests | 166 of 166 pass |
 | Browser tests of the extracted ZIP through `file://` | 41 of 41 pass on Linux, Chromium 159 |
-| Chrome and Edge on Windows (GitHub Actions) | 41 of 41 pass in each at commit 3c7334b. **Not tested on the owner's computer** |
+| Chrome and Edge on Windows (GitHub Actions) | 41 of 41 pass in each at commit 3cf72a0, the released code (GitHub Actions run 52399943394). **Not tested on the owner's computer** |
 | Performance | All limits met on a machine without a graphics card: `docs/PERFORMANCE.md` |
 | Online services from `file://` | Mapterhorn heights, EOX XYZ and WMTS, one public WMS work |
 | CSV import into Litchi | **Not tested** |
