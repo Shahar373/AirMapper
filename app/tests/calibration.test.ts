@@ -1,0 +1,16 @@
+// Review finding F-11: flights of one kind must not calibrate another kind with the same confidence.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { calibration, missionProfile } from '../src/core/calibration.ts'; import { defaultBattery } from '../src/core/defaults.ts'; import { batteryResult } from '../src/core/energy.ts'; import { parseProject, serialize } from '../src/io/project.ts';
+import type { CalibrationRecord, FlightKind, FlightProfile } from '../src/core/types.ts'; import { codes, near, plan, project } from './helpers.ts';
+const prof = (kind: FlightKind): FlightProfile => ({ kind, hoverShare: 0.1, climbShare: 0.05, meanSpeed: 4, waypoints: 20 }), rec = (i: number, kind: FlightKind | null, o: Partial<CalibrationRecord> = {}): CalibrationRecord => ({ id: 'r' + i, date: `2026-01-0${i + 1}`, use: true, startPct: 100, endPct: 40, modelWh: 20.21, capacityWh: 40.42, plannedS: 600, actualS: 640, route: '', distanceM: 1000, windSpeed: 0, temperatureC: 20, condition: '', note: '', ...(kind ? { profile: prof(kind) } : {}), ...o });
+const use = (records: CalibrationRecord[], own = 1.2) => ({ ...defaultBattery(), records, conservativeFactor: own });
+test('similar flights move the factor more than other flights, and only they support a small margin', () => {
+  const three = [0, 1, 2].map(i => rec(i, 'continuous')), same = calibration(use(three), prof('continuous')); assert.equal(same.applicability, 'supported'); near(same.margin, 1.2, 1e-9);
+  for (const k of ['stop', 'dense', 'structure', 'climb'] as const) { const c = calibration(use(three), prof(k)); assert.equal(c.applicability, 'different'); assert.ok(c.factor < same.factor && c.factor > 1); assert.ok(c.remaining! > same.remaining!); assert.equal(c.margin, 1.45); assert.equal(c.marginRaised, true); assert.equal(c.suggestedMargin, null); }
+});
+test('one flight is never proof', () => { const c = calibration(use([rec(0, 'continuous')]), prof('continuous')); assert.equal(c.applicability, 'partial'); assert.equal(c.margin, 1.45); assert.equal(c.suggestedMargin, null); });
+test('wind, battery and missing information are named as reasons', () => { const c = calibration(use([rec(0, 'continuous', { windSpeed: 8 }), rec(1, 'continuous', { capacityWh: 34 }), rec(2, null)]), prof('continuous')); assert.deepEqual(c.mismatch.map(x => x.why.join()), ['wind', 'battery', 'unknown']); assert.equal(c.similar, 0); });
+test('a larger margin set by the user is kept; nominal and conservative values stay separate', () => { const b = use([0, 1, 2].map(i => rec(i, 'stop')), 1.8), r = batteryResult(10, b, prof('continuous')); near(r.conservativeWh / r.nominalWh, 1.8, 1e-9); });
+test('missions are told apart; raw records survive saving', () => {
+  const kind = (s: object) => { const { m, a } = plan(project(s)); return missionProfile(m, a.sim!).kind; }; assert.equal(kind({ type: 'nadir' }), 'continuous'); assert.equal(kind({ type: 'nadir', execution: 'stop' }), 'stop'); assert.equal(kind({ type: 'triple', patternMode: 'hold' }), 'dense');
+  const p = project({ type: 'nadir' }); p.battery = use([rec(0, 'stop'), rec(1, null)]); assert.deepEqual(parseProject(serialize(p)).battery.records, p.battery.records); const r = plan(p); assert.ok(codes(r.a).includes('battery-transfer')); assert.equal(r.a.battery!.calibration.margin, 1.45);
+});

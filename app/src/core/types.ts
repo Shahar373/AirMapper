@@ -156,7 +156,12 @@ export type CalibrationRecord = {
   id: string; date: string; use: boolean; startPct: number; endPct: number; modelWh: number; capacityWh: number;
   plannedS: number | null; actualS: number | null; route: string; distanceM: number | null;
   windSpeed: number | null; temperatureC: number | null; condition: string; note: string;
+  /** What was flown. Missing in records from before 1.0; such a flight counts as unknown. */
+  profile?: FlightProfile;
 };
+/** Kinds of flight that use the battery differently. */
+export type FlightKind = 'continuous' | 'stop' | 'dense' | 'structure' | 'climb';
+export type FlightProfile = { kind: FlightKind; hoverShare: number; climbShare: number; meanSpeed: number; waypoints: number };
 export type BatterySettings = {
   /** Flown missions. When at least one is in use, the factor comes from them and `factor` is ignored. */
   records: CalibrationRecord[];

@@ -1,16 +1,19 @@
 import type { CameraProfile, CaptureEvent, PassInfo, Project, XY } from './types.ts';
 import { CAMERAS } from './defaults.ts';
-import { cameraAxes, footprint, fPx, gsdRange, shiftOverlap, USABLE_RANGE_RATIO } from './camera.ts';
+import { cameraAxes, footprint, fPx, gsdRange, nadirGsd, shiftOverlap, USABLE_RANGE_RATIO } from './camera.ts';
+import { isStructure } from './structures.ts';
+import { planHeight } from './planner.ts';
 import { inPoly, rad, type Frame, type Poly } from './geo.ts';
 import { toPoly } from './avoid.ts';
 import { elevation } from './elevation.ts';
 import { regionGround } from './heights.ts';
+import { FACADE_INCIDENCE, grade, summarise, type Suitability, type View } from './suitability.ts';
 import { hidden, prisms, wallSamples, wallsOf, type Prism, type V3, type Wall } from './visibility.ts';
 
 /** One ground or roof sample. `gsdCm` is the best pixel size across the view; `angleDeg` the largest angle between two views. */
 export type Cell = { xy: XY; views: number; zM: number; roof: boolean; gsdCm: number | null; angleDeg: number; oblique: number; hiddenViews: number };
-export type WallCell = { at: V3; wall: number; views: number; gsdCm: number | null; hiddenViews: number };
-export type FacadeCoverage = { walls: Wall[]; cells: WallCell[]; share1: number; share3: number; byWall: { views: number; share3: number; gsdCm: number | null }[] };
+export type WallCell = { at: V3; wall: number; views: number; gsdCm: number | null; hiddenViews: number; /** Estimated suitability for reconstruction: 2 good, 1 weak, 0 none. */ grade: 0 | 1 | 2; centres: number; angleDeg: number };
+export type FacadeCoverage = { walls: Wall[]; cells: WallCell[]; share1: number; share3: number; byWall: { views: number; share3: number; good: number; gsdCm: number | null }[]; suitability: Suitability };
 export type Coverage = {
   cells: Cell[]; cellM: number;
   /** Share of region cells seen from at least 1, 3 and 5 different camera positions. */
@@ -42,7 +45,7 @@ export function coverage(p: Project, caps: CaptureEvent[], f: Frame, maxCells = 
   const B = Math.max(10, cellM * 2), index = new Map<string, number[]>(); cells.forEach((c, i) => { const k = `${Math.floor(c.xy[0] / B)},${Math.floor(c.xy[1] / B)}`; (index.get(k) ?? index.set(k, []).get(k)!).push(i); });
   const cosLim = Math.cos(rad(WALL_INCIDENCE)), dirs = Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4), Math.cos(i * Math.PI / 4)] as XY), W = cells.map(() => new Array<number>(8).fill(0)), mask = new Uint8Array(cells.length), rays: V3[][] = cells.map(() => []), lowest = cells.reduce((m, c) => Math.min(m, c.zM), Infinity), terrainOcclusion = e.hasTerrain && relief > 5; let tried = 0, hiddenN = 0;
   const shaded = (s: V3, c: V3) => { if (solids.length && hidden(s, c, solids)) return true; if (!terrainOcclusion) return false; const L = Math.hypot(c[0] - s[0], c[1] - s[1]), step = Math.max(e.stepM, L / 24); for (let d = step; d < L; d += step) { const t = d / L, z = s[2] + (c[2] - s[2]) * t; if (z > s[2] + relief) return false; const g = e.ground([s[0] + (c[0] - s[0]) * t, s[1] + (c[1] - s[1]) * t]); if (g.known && g.zM > z + 0.3) return true; } return false; };
-  const views = [...groups.values()].map(g => ({ at: g.at, cams: g.caps.map(c => ({ ...cameraAxes(c.headingDeg, c.pitchDeg), sin: Math.sin(rad(-c.pitchDeg)), oblique: c.pitchDeg > -75, fp: footprint(cam, Math.max(0.1, c.heightM - (Number.isFinite(lowest) ? lowest : 0)), c.headingDeg, c.pitchDeg) })) }));
+  const speeds = new Map((p.mission?.passes ?? []).map(q => [q.id, q.mode === 'stop' ? 0 : Math.max(q.speed, ...(q.speeds ?? []))])), views = [...groups.values()].map(g => ({ at: g.at, speed: Math.max(0, ...g.caps.map(c => speeds.get(c.passId ?? '') ?? 0)), cams: g.caps.map(c => ({ ...cameraAxes(c.headingDeg, c.pitchDeg), sin: Math.sin(rad(-c.pitchDeg)), oblique: c.pitchDeg > -75, fp: footprint(cam, Math.max(0.1, c.heightM - (Number.isFinite(lowest) ? lowest : 0)), c.headingDeg, c.pitchDeg) })) }));
   for (const v of views) {
     // Bounding box of what the photo can reach on the lowest ground, then an exact test for every sample in it.
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const c of v.cams) for (const q of c.fp ?? []) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } if (x0 > x1) continue; x0 = Math.min(x0, 0); y0 = Math.min(y0, 0); x1 = Math.max(x1, 0); y1 = Math.max(y1, 0);
@@ -60,25 +63,27 @@ export function coverage(p: Project, caps: CaptureEvent[], f: Frame, maxCells = 
   const walls = new Array<number>(8).fill(0); let sectors = 0;
   cells.forEach((c, i) => { for (let k = 0; k < 8; k++) { if (W[i]![k]! >= 3) walls[k]!++; if (mask[i]! & 1 << k) sectors++; } let cos = 1; const R = rays[i]!; for (let a = 0; a < R.length; a++) for (let b = a + 1; b < R.length; b++) cos = Math.min(cos, R[a]![0] * R[b]![0] + R[a]![1] * R[b]![1] + R[a]![2] * R[b]![2]); c.angleDeg = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI; });
   const N = cells.length || 1, share = (k: number) => cells.filter(c => c.views >= k).length / N;
-  return { cells, cellM, share1: share(1), share3: share(3), share5: share(5), mean: cells.reduce((s, c) => s + c.views, 0) / N, walls: walls.map(x => x / N), wallMean: walls.reduce((s, x) => s + x, 0) / N / 8, sectors: sectors / N, facades: facadeCoverage(cam, roofs, views, shaded, maxCells), unknownSolids: unknown, terrainOcclusion, hiddenShare: tried ? hiddenN / tried : 0 };
+  return { cells, cellM, share1: share(1), share3: share(3), share5: share(5), mean: cells.reduce((s, c) => s + c.views, 0) / N, walls: walls.map(x => x / N), wallMean: walls.reduce((s, x) => s + x, 0) / N / 8, sectors: sectors / N, facades: facadeCoverage(p, cam, roofs, views, shaded, maxCells), unknownSolids: unknown, terrainOcclusion, hiddenShare: tried ? hiddenN / tried : 0 };
 }
-type ViewGroup = { at: V3; cams: (ReturnType<typeof cameraAxes>)[] };
+type ViewGroup = { at: V3; cams: (ReturnType<typeof cameraAxes>)[]; speed: number };
 /** Wall samples seen within the incidence limit, with nothing entered in between. */
-function facadeCoverage(cam: CameraProfile, buildings: Prism[], views: ViewGroup[], shaded: (s: V3, c: V3) => boolean, max: number): FacadeCoverage | null {
+function facadeCoverage(p: Project, cam: CameraProfile, buildings: Prism[], views: ViewGroup[], shaded: (s: V3, c: V3) => boolean, max: number): FacadeCoverage | null {
   if (!buildings.length) return null; const walls = buildings.flatMap(wallsOf), F0 = fPx(cam), Wx = cam.widthPx / 2 / F0, Hy = cam.heightPx / 2 / F0, cosLim = Math.cos(rad(WALL_INCIDENCE));
-  const cells = wallSamples(walls, 1.5, max).map(({ at, normal, wall }): WallCell => {
-    const c: WallCell = { at, wall, views: 0, gsdCm: null, hiddenViews: 0 };
+  const need = { maxGsdCm: 2 * targetGsdCm(p), maxBlurPx: p.settings.maxBlurPx }, all: View[][] = [], cells = wallSamples(walls, 1.5, max).map(({ at, normal, wall }): WallCell => {
+    const c: WallCell = { at, wall, views: 0, gsdCm: null, hiddenViews: 0, grade: 0, centres: 0, angleDeg: 0 }, seen: View[] = []; all.push(seen);
     for (const v of views) {
       const dx = at[0] - v.at[0], dy = at[1] - v.at[1], dz = at[2] - v.at[2], front = -(dx * normal[0] + dy * normal[1]); if (front <= 0) continue; const L = Math.hypot(dx, dy, dz); if (L > 250 || front / L < cosLim) continue; let depth = 0;
       for (const a of v.cams) { const z = dx * a.f[0] + dy * a.f[1] + dz * a.f[2]; if (z <= 0 || Math.abs(dx * a.r[0] + dy * a.r[1]) > Wx * z || Math.abs(dx * a.d[0] + dy * a.d[1] + dz * a.d[2]) > Hy * z) continue; if (!depth || z < depth) depth = z; }
-      if (!depth) continue; if (shaded(at, v.at)) { c.hiddenViews++; continue; } c.views++; const g = depth / F0 * 100 / (front / L); if (c.gsdCm === null || g < c.gsdCm) c.gsdCm = g;
+      if (!depth) continue; if (shaded(at, v.at)) { c.hiddenViews++; continue; } c.views++; const g = depth / F0 * 100 / (front / L); if (c.gsdCm === null || g < c.gsdCm) c.gsdCm = g; seen.push({ ray: [-dx / L, -dy / L, -dz / L], at: v.at, cos: front / L, gsdCm: g, blurPx: v.speed / p.settings.shutterInv / (depth / F0) });
     }
-    return c;
+    const r = grade(seen, FACADE_INCIDENCE, need); c.grade = r.grade; c.centres = r.centres; c.angleDeg = r.angleDeg; return c;
   });
-  const n = cells.length || 1, byWall = walls.map((_, k) => { const x = cells.filter(c => c.wall === k), g = x.flatMap(c => c.gsdCm === null ? [] : [c.gsdCm]); return { views: x.reduce((s, c) => s + c.views, 0) / (x.length || 1), share3: x.filter(c => c.views >= 3).length / (x.length || 1), gsdCm: g.length ? g.reduce((a, b) => a + b, 0) / g.length : null }; });
-  return { walls, cells, share1: cells.filter(c => c.views >= 1).length / n, share3: cells.filter(c => c.views >= 3).length / n, byWall };
+  const n = cells.length || 1, byWall = walls.map((_, k) => { const x = cells.filter(c => c.wall === k), g = x.flatMap(c => c.gsdCm === null ? [] : [c.gsdCm]); return { views: x.reduce((s, c) => s + c.views, 0) / (x.length || 1), share3: x.filter(c => c.views >= 3).length / (x.length || 1), good: x.filter(c => c.grade === 2).length / (x.length || 1), gsdCm: g.length ? g.reduce((a, b) => a + b, 0) / g.length : null }; });
+  return { walls, cells, share1: cells.filter(c => c.views >= 1).length / n, share3: cells.filter(c => c.views >= 3).length / n, byWall, suitability: summarise(all, need) };
 }
 
+/** Pixel size that the project asks for: on walls for a structure mission, on the ground otherwise. */
+export const targetGsdCm = (p: Project) => isStructure(p.settings.type) ? p.settings.facadeGsdCm : nadirGsd(CAMERAS[p.settings.camera], planHeight(p.settings)) * 100;
 export type PassOverlap = { front: number; sideAdjacent: number; sideSameDirection: number; alternating: boolean; gsd: ReturnType<typeof gsdRange> };
 /** Overlap that a pass really has, from projected footprints. Same-direction overlap uses every second line on alternating oblique routes. */
 export function passOverlap(p: Project, q: PassInfo, h: number): PassOverlap | null {
@@ -88,4 +93,4 @@ export function passOverlap(p: Project, q: PassInfo, h: number): PassOverlap | n
   return { front: shiftOverlap(fp, q.photoSpacingM, q.bearingDeg), sideAdjacent: shiftOverlap(fp, q.lineSpacingM, q.bearingDeg + 90), sideSameDirection: shiftOverlap(fp, q.lineSpacingM * (alternating ? 2 : 1), q.bearingDeg + 90), alternating, gsd: gsdRange(cam, h, q.pitchDeg) };
 }
 /** Planning index 0-100 for ranking plans of the same site. It describes geometry, not reconstruction accuracy. */
-export const geometryIndex = (c: Coverage, gsd: number, refGsd: number) => !c.cells.length && c.facades ? 100 * (0.7 * c.facades.share3 + 0.3 * c.facades.share1) : 100 * (0.4 * c.share5 + 0.4 * (c.facades ? c.facades.share3 : c.wallMean) + 0.2 * Math.min(1, refGsd / gsd));
+export const geometryIndex = (c: Coverage, gsd: number, refGsd: number) => !c.cells.length && c.facades ? 100 * (0.7 * c.facades.suitability.good + 0.3 * c.facades.share1) : 100 * (0.4 * c.share5 + 0.4 * (c.facades ? c.facades.suitability.good : c.wallMean) + 0.2 * Math.min(1, refGsd / gsd));

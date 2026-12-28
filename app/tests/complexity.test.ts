@@ -1,0 +1,7 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { dist } from '../src/core/geo.ts'; import { plan, project, F } from './helpers.ts';
+test('a plain grid is simple, a gimbal schedule is not; reasons say what they are based on', () => {
+  const a = plan(project({ type: 'nadir' })).a.complexity!, b = plan(project({ type: 'triple', patternMode: 'hold' })).a.complexity!; assert.equal(a.level, 'low'); assert.deepEqual(a.reasons, []); assert.ok(a.saved > 0); assert.equal(b.level, 'high'); assert.ok(b.gimbalMoves > 60 && b.perPhoto! > 1); assert.equal(b.reasons.find(r => r.code === 'over-99')!.basis, 'documented'); assert.equal(b.reasons.find(r => r.code === 'gimbal-moves')!.basis, 'heuristic');
+});
+test('no generated waypoint is redundant: each one starts or ends capture, turns, changes height, pitch or heading', () => {
+  for (const s of [{ type: 'nadir' }, { type: 'double' }, { type: 'altpitch' }, { type: 'altpitch', patternMode: 'hold' }, { type: 'asym' }, { type: 'sparse' }] as const) { const w = plan(project(s)).m.waypoints, q = w.map(x => F.xy(x.at)), key = (x: typeof w[number]) => JSON.stringify([x.trigger, x.pitch, x.heading, x.heightM]); for (let i = 1; i < w.length - 1; i++) { const straight = dist(q[i - 1]!, q[i]!) + dist(q[i]!, q[i + 1]!) - dist(q[i - 1]!, q[i + 1]!) < 0.005; assert.ok(!(straight && w[i]!.trigger.kind === 'none' && w[i]!.speed === w[i - 1]!.speed && key(w[i - 1]!) === key(w[i]!) && key(w[i]!) === key(w[i + 1]!)), `${s.type} ${i}`); } }
+});

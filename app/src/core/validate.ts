@@ -114,12 +114,12 @@ export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: 
   }
   // The finished route is checked photo by photo. A generated route has no findings here unless a speed was set by hand.
   if (o.timing) for (const code of new Set(o.timing.violations.map(x => x.code))) { const v = o.timing.violations.filter(x => x.code === code), low = code === 'interval' || code === 'settle' || code === 'hold', value = (low ? Math.min : Math.max)(...v.map(x => x.value)); add('timing-' + code, code === 'interval' && m.origin === 'edited' && value >= CAMERAS[s.camera].minIntervalS ? 'warning' : 'error', { count: v.length, value: r2(value), limit: r2(v[0]!.limit) }, [...new Set(v.map(x => x.waypoint))]); }
-  if (o.coverage?.facades && m.origin !== 'manual' && o.coverage.facades.share3 < 0.5) add('facade-thin', 'info', { percent: Math.round(o.coverage.facades.share3 * 100) });
+  if (o.coverage?.facades && m.origin !== 'manual' && o.coverage.facades.suitability.good < 0.5) add('facade-thin', 'info', { percent: Math.round(o.coverage.facades.suitability.good * 100), seen: Math.round(o.coverage.facades.share1 * 100) });
   if (o.coverage?.unknownSolids.length) add('solids-unknown', 'warning', { names: o.coverage.unknownSolids.join(', ') });
   if (o.coverage && o.coverage.cells.length) { if (o.coverage.share1 < 0.995) add('coverage-gap', 'warning', { percent: r1((1 - o.coverage.share1) * 100) }); else if (o.coverage.share3 < 0.99) add('coverage-thin', 'warning', { percent: r1((1 - o.coverage.share3) * 100) }); }
   if (!o.sim.complete) { if (!o.battery.fits) add('battery-no-survey', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); }
   else if (!o.battery.fitsNominal) add('battery-no', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); else if (!o.battery.fits) add('battery-conservative', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) });
-  if (!o.battery.calibrated) add('battery-uncalibrated', 'info');
+  const cal = o.battery.calibration; if (!o.battery.calibrated) add('battery-uncalibrated', 'info'); else if (cal.source === 'records' && cal.applicability !== 'supported') add('battery-transfer', cal.marginRaised ? 'warning' : 'info', { n: cal.n, similar: cal.similar, margin: r2(cal.margin) });
   if (m.origin !== 'manual' && m.settingsKey !== settingsKey(p)) add('stale', 'warning');
   if (m.waypoints.length === 1) add('one-waypoint', 'error');
   return out;

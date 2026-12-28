@@ -1,4 +1,4 @@
-import type { BatterySettings } from './types.ts';
+import type { BatterySettings, FlightProfile } from './types.ts';
 import { calibration } from './calibration.ts';
 import { rad } from './geo.ts';
 
@@ -50,8 +50,8 @@ export function verticalEnergy(dh: number, b: BatterySettings) {
 
 /** Energy available between the starting charge and the reserve. The reserve is subtracted here and nowhere else. */
 export const usableWh = (b: BatterySettings) => b.capacityWh * b.healthPct / 100 * Math.max(0, b.startPct - b.reservePct) / 100;
-export function batteryResult(modelWh: number, b: BatterySettings) {
-  const full = b.capacityWh * b.healthPct / 100, cal = calibration(b), nominal = modelWh * cal.factor, conservative = nominal * b.conservativeFactor;
+export function batteryResult(modelWh: number, b: BatterySettings, now: FlightProfile | null = null) {
+  const full = b.capacityWh * b.healthPct / 100, cal = calibration(b, now), nominal = modelWh * cal.factor, conservative = nominal * cal.margin;
   return {
     nominalWh: nominal, conservativeWh: conservative, usableWh: usableWh(b), reserveWh: full * b.reservePct / 100,
     remainingNominalPct: b.startPct - nominal / full * 100, remainingConservativePct: b.startPct - conservative / full * 100,
