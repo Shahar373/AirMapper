@@ -1,0 +1,55 @@
+name: CI
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test prototypes/reference-models/*.test.mjs fixtures/litchi/*.test.mjs
+      - run: npm ci
+        working-directory: app
+      - run: npm run typecheck
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - run: npm run package
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirMapper-package
+          path: release/
+          if-no-files-found: error
+  browser:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, channel: chromium }
+          - { os: windows-latest, channel: chrome }
+          - { os: windows-latest, channel: msedge }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save --no-package-lock playwright@1.63.0
+        working-directory: app
+      - if: matrix.channel == 'chromium'
+        run: npx playwright install --with-deps chromium
+        working-directory: app
+      - uses: actions/download-artifact@v4
+        with: { name: AirMapper-package, path: release }
+      # The packaged ZIP is extracted and opened through file://
+      - run: node scripts/e2e.mjs --channel ${{ matrix.channel }}
+        working-directory: app
