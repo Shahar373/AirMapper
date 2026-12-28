@@ -81,9 +81,10 @@ function draw() {
   drafting(); if (box) { g.setLineDash([5, 4]); g.strokeStyle = '#fff'; g.strokeRect(box[0], box[1], box[2] - box[0], box[3] - box[1]); g.setLineDash([]); }
 }
 function route(W: number, H: number, numbers: boolean, photos: boolean) {
-  const p = state.project, m = p.mission!, a = state.analysis, pts = m.waypoints.map(w => px(w.at)), kinds = a?.mission === m ? a : null; g.lineJoin = 'round';
+  const p = state.project, m = p.mission!, a = state.analysis, pts = m.waypoints.map(w => px(w.at)), kinds = a?.mission ? a : null; g.lineJoin = 'round';
   const seg = (u: XY, v: XY, col: string, w: number, dash: number[] = []) => { g.beginPath(); g.moveTo(...u); g.lineTo(...v); g.setLineDash(dash); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = w + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
   if (p.takeoff && pts.length) { const h = px(p.takeoff.at); seg(h, pts[0]!, ROUTE.outbound!, 1.5, [6, 5]); seg(pts[pts.length - 1]!, h, ROUTE.return!, 1.5, [2, 5]); }
+  if (p.takeoff && state.prefs.returns && kinds?.returns) { const h = px(p.takeoff.at); for (const x of kinds.returns.paths) if (pts[x.waypoint]) seg(pts[x.waypoint]!, h, x.status === 'conflict' ? '#ff5468' : x.status === 'unknown' ? '#ffc04d' : '#3ecf8e', 1.6, [10, 6]); }
   for (let i = 0; i < pts.length - 1; i++) {
     const cap = m.waypoints[i]!.trigger.kind !== 'none' || m.waypoints[i]!.role === 'stop' && m.waypoints[i + 1]!.role === 'stop', pitch = m.waypoints[i]!.pitch, obl = pitch.mode === 'fixed' && pitch.deg > -85; const u = pts[i]!, v = pts[i + 1]!;
     seg(u, v, cap ? obl ? '#ff9a3c' : ROUTE.capture! : ROUTE.transit!, cap ? 2.6 : 1.6); const L = Math.hypot(v[0] - u[0], v[1] - u[1]);

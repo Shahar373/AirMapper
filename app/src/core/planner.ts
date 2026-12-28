@@ -2,7 +2,7 @@ import type { Area, CapturePurpose, CaptureEvent, GimbalSchedule, Issue, Mission
 import { CAMERAS, MAVIC_AIR_2 } from './defaults.ts';
 import { captureSpeedLimit, centreOffset, footprint, heightForGsd, nadirGsd, spacingFor, type SpeedLimit } from './camera.ts';
 import { bearing, dist, insideParts, localFrame, norm360, rad, type Frame, type Poly } from './geo.ts';
-import { barriers, blocked, detour, toPoly, type Barrier } from './avoid.ts';
+import { barriers, blocked, cornerEnvelope, detour, envelopeBlocked, toPoly, type Barrier } from './avoid.ts';
 import { regionGround } from './heights.ts';
 import { pitchAt } from './schedule.ts';
 import { simulate } from './simulate.ts';
@@ -14,7 +14,7 @@ export function projectFrame(p: Project): Frame {
   return localFrame(p.takeoff?.at ?? p.areas.find(a => a.kind === 'region')?.ring[0] ?? p.mission?.waypoints[0]?.at ?? p.areas[0]?.ring[0] ?? p.pois[0]?.at ?? { lat: 0, lon: 0 });
 }
 /** Everything the generated geometry depends on. */
-export const settingsKey = (p: Project) => JSON.stringify([p.settings, p.takeoff, p.areas.map(({ name: _n, ...a }) => a), p.battery.windSpeed, p.battery.windFromDeg]);
+export const settingsKey = (p: Project) => JSON.stringify([p.settings, p.takeoff, p.terrain.map(l => [l.id, l.role, l.reference, l.datum]), p.areas.map(({ name: _n, ...a }) => a), p.battery.windSpeed, p.battery.windFromDeg]);
 
 export type PassSpec = {
   purpose: CapturePurpose; bearing: number; pitch: number; front: number; side: number | null; lineSpacingM: number | null;
@@ -177,11 +177,11 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
   const push = (at: XY, o: Partial<Waypoint> & { heightM: number }) => {
     pos.push(at); wps.push({ id: `w${++id}`, at: f.ll(at), heightRef: 'takeoff', speed: s.transitSpeed, heading: { mode: 'course' }, pitch: { mode: 'fixed', deg: -90 }, poiId: null, cornerM: 0, trigger: { kind: 'none' }, actions: [], role: 'transit', passId: null, ...o });
   };
-  const link = (to: XY, alt: number, pitch: number, from = pos[pos.length - 1] ?? home) => {
+  const link = (to: XY, alt: number, pitch: number, role: Waypoint['role'] = 'transit', from = pos[pos.length - 1] ?? home) => {
     if (!from) return;
     const bs = getBs(alt), way = detour(from, to, bs);
     if (way === null) { blockedLegs++; return; }
-    for (const q of way) push(q, { heightM: alt, pitch: { mode: 'fixed', deg: pitch } });
+    for (const q of way) push(q, { heightM: alt, role, pitch: { mode: 'fixed', deg: pitch } });
   };
   seq.forEach(({ pass, legs }, k) => {
     const pid = `p${k + 1}`, { spec, geo, altM } = pass, bs = getBs(altM); let lines = 0, photos = 0;
@@ -209,22 +209,27 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
     passes.push({ id: pid, regionId: pass.region.id, purpose: spec.purpose, bearingDeg: spec.bearing, pitchDeg: spec.pitch, photoSpacingM: geo.photoSpacingM, lineSpacingM: pass.lineSpacing, speed: geo.speed, lines, photos });
   });
   if (!wps.length) return { mission: null, issues: [{ code: 'nothing-to-capture', severity: 'error' }] };
-  if (home) link(home, wps[wps.length - 1]!.heightM, wps[wps.length - 1]!.pitch.mode === 'fixed' ? (wps[wps.length - 1]!.pitch as { deg: number }).deg : -90);
-  fitCorners(wps, pos, (a, c, i) => !!blocked(a, c, getBs(wps[i]!.heightM)));
+  if (home) link(home, wps[wps.length - 1]!.heightM, wps[wps.length - 1]!.pitch.mode === 'fixed' ? (wps[wps.length - 1]!.pitch as { deg: number }).deg : -90, 'return');
+  const turns = stop ? null : fitCorners(wps, pos, (e, i) => !!envelopeBlocked(e, getBs(Math.min(...[i - 1, i, i + 1].map(k => wps[k]!.heightM)))));
+  if (turns?.reduced.length) issues.push({ code: 'corner-reduced', severity: 'info', params: { count: turns.reduced.length }, waypoints: turns.reduced });
+  if (turns?.shortLeg.length) issues.push({ code: 'corner-short-leg', severity: 'info', params: { count: turns.shortLeg.length, asked: s.turnM, used: Math.min(...turns.shortLeg.map(i => wps[i]!.cornerM)) }, waypoints: turns.shortLeg });
   if (blockedLegs) issues.push({ code: 'no-route', severity: 'error', params: { count: blockedLegs } });
   return { mission: { type: s.type, origin: 'auto', path: stop ? 'straight' : 'curved', waypoints: wps, captures: caps, passes, lostCaptureM: lost, settingsKey: settingsKey(p), gridBearingDeg: b }, issues };
 }
-/** Limits every corner to less than half of the shorter neighbouring leg and keeps the cut corner outside barriers. */
-export function fitCorners(wps: Waypoint[], pos: XY[], hits?: (a: XY, b: XY, i: number) => boolean) {
+/**
+ * Limits every corner to less than half of the shorter neighbouring leg, then shrinks it until its whole swept area is clear.
+ * Both kinds of change are returned so that they can be reported. A corner that stays blocked is found again by the mission check.
+ */
+export function fitCorners(wps: Waypoint[], pos: XY[], hits?: (envelope: [XY, XY, XY], i: number) => boolean) {
+  const reduced: number[] = [], shortLeg: number[] = [];
   for (let i = 0; i < wps.length; i++) {
-    const w = wps[i]!; if (i === 0 || i === wps.length - 1) { w.cornerM = 0; continue; }
-    if (w.role === 'stop') { w.cornerM = 0; continue; }
-    const a = pos[i - 1]!, b = pos[i]!, c = pos[i + 1]!, la = dist(a, b), lc = dist(b, c), lim = 0.45 * Math.min(la, lc);
-    let r = Math.max(0.2, Math.min(w.role === 'transit' ? 1 : w.cornerM || 0.2, lim));
-    const cut = (x: number): [XY, XY] => [[b[0] + (a[0] - b[0]) * x / la, b[1] + (a[1] - b[1]) * x / la], [b[0] + (c[0] - b[0]) * x / lc, b[1] + (c[1] - b[1]) * x / lc]];
-    if (hits && la > 0 && lc > 0 && hits(...cut(r), i)) r = Math.min(r, 0.5);
-    w.cornerM = Math.floor(r * 100) / 100;
+    const w = wps[i]!; if (i === 0 || i === wps.length - 1 || w.role === 'stop') { w.cornerM = 0; continue; }
+    const a = pos[i - 1]!, b = pos[i]!, c = pos[i + 1]!, wish = w.role === 'transit' || w.role === 'return' ? 1 : w.cornerM || 0.2, lim = 0.45 * Math.min(dist(a, b), dist(b, c));
+    let r = Math.floor(Math.max(0.2, Math.min(wish, lim)) * 100) / 100; if (r < wish - 0.01 && wish > 1) shortLeg.push(i);
+    if (hits?.(cornerEnvelope(a, b, c, r), i)) { reduced.push(i); while (r > 0.2 && hits(cornerEnvelope(a, b, c, r), i)) r = Math.max(0.2, Math.floor(r * 70) / 100); }
+    w.cornerM = r;
   }
+  return { reduced, shortLeg };
 }
 
 /** Generates the mission for the current settings. Never changes a setting: conflicts come back as issues. */

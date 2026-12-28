@@ -17,6 +17,20 @@ export type HeightValue = {
   source: string; uncertaintyM: number | null;
 };
 
+/**
+ * Elevation grid on a regular latitude/longitude lattice, resampled at import. Row 0 is the southernmost row.
+ * `data` is base64 of little-endian Int16; height = value * scaleM + offsetM; -32768 means no data.
+ */
+export type TerrainLayer = {
+  id: string; name: string;
+  /** ground: bare earth (DTM). surface: includes trees and buildings (DSM). A DEM of unknown kind is stored as surface. */
+  role: 'ground' | 'surface'; kind: 'DTM' | 'DSM' | 'DEM';
+  reference: 'orthometric' | 'ellipsoidal' | 'unknown'; datum: string | null; uncertaintyM: number | null;
+  source: string; date: string; crs: string; nativeResM: number;
+  /** Largest height that resampling moved, metres. */
+  resampleErrorM: number;
+  lat0: number; lon0: number; dLat: number; dLon: number; width: number; height: number; scaleM: number; offsetM: number; data: string;
+};
 export type AreaKind = 'region' | 'nocapture' | 'nofly' | 'obstacle';
 export type CircleShape = { type: 'circle'; center: LL; radiusM: number };
 export type Area = {
@@ -45,7 +59,8 @@ export type ExecutionAction = { type: ActionType; value: number };
 export type CaptureTrigger = { kind: 'none' } | { kind: 'distance'; valueM: number } | { kind: 'time'; valueS: number };
 export type PitchControl = { mode: 'fixed'; deg: number } | { mode: 'poi' } | { mode: 'free' };
 export type HeadingControl = { mode: 'course' } | { mode: 'fixed'; deg: number } | { mode: 'poi' };
-export type WaypointRole = 'runin' | 'capture' | 'runout' | 'transit' | 'stop' | 'manual';
+/** `return`: a planned waypoint of the way home, added to go around a barrier. */
+export type WaypointRole = 'runin' | 'capture' | 'runout' | 'transit' | 'stop' | 'manual' | 'return';
 
 /** Navigation waypoint. `trigger` and `speed` apply to the leg that leaves this waypoint. */
 export type Waypoint = {
@@ -97,19 +112,33 @@ export type Settings = {
   bearing: number | null; entry: 'auto' | 0 | 1 | 2 | 3; oneWay: boolean; marginM: number; turnM: number;
   heading: 'course' | 'fixed'; headingDeg: number;
   transitSpeed: number; settleS: number; cameraDelayS: number; noFlyMarginM: number; obstacleMarginM: number;
+  /** Added to every horizontal margin: the aircraft may be this far from the planned path. */
+  horizontalUncertaintyM: number;
+  /** Optional limits with their own reference. `maxHeightM` is the limit above local ground. */
+  maxRelativeM: number | null; maxAmslM: number | null;
   optimizeFor: 'energy' | 'time' | 'distance';
 };
+/** One real flight entered by the owner. Percentages are readings, not estimates. */
+export type CalibrationRecord = {
+  id: string; date: string; use: boolean; startPct: number; endPct: number; modelWh: number; capacityWh: number;
+  plannedS: number | null; actualS: number | null; route: string; distanceM: number | null;
+  windSpeed: number | null; temperatureC: number | null; condition: string; note: string;
+};
 export type BatterySettings = {
+  /** Flown missions. When at least one is in use, the factor comes from them and `factor` is ignored. */
+  records: CalibrationRecord[];
   capacityWh: number; healthPct: number; startPct: number; reservePct: number;
   factor: number; conservativeFactor: number; calibrated: { date: string; note: string } | null;
   windSpeed: number; windFromDeg: number; takeoffLandingS: number;
 };
+/** What the user has set, or intends to set, in the flight app. AirMapper cannot read or control it. */
+export type ReturnAssumptions = { rthAltitudeM: number | null; rthSpeed: number };
 export type Project = {
-  format: 'airmapper-project'; schemaVersion: 1; appVersion: string;
+  format: 'airmapper-project'; schemaVersion: 2; appVersion: string;
   name: string; notes: string; createdAt: string; modifiedAt: string;
   aircraft: 'mavic-air-2';
   takeoff: { at: LL; ground: HeightValue } | null;
-  areas: Area[]; pois: Poi[]; settings: Settings; battery: BatterySettings; mission: Mission | null;
+  terrain: TerrainLayer[]; areas: Area[]; pois: Poi[]; settings: Settings; battery: BatterySettings; returnHome: ReturnAssumptions; mission: Mission | null;
 };
 
 export type Severity = 'error' | 'warning' | 'info';

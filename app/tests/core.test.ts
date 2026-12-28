@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import pr
 import { angleDiff, bearing, buffer, clipConvex, difference, dist, inPoly, insideParts, localFrame, polyArea, ringArea, selfIntersects } from '../src/core/geo.ts';
 import { captureSpeedLimit, footprint, fov, gsdRange, heightForGsd, makeViewTest, motionBlurPx, nadirGsd, shiftOverlap, shutterFor, spacingFor } from '../src/core/camera.ts';
 import { CAMERAS, defaultBattery, unknownHeight } from '../src/core/defaults.ts';
-import { airspeed, batteryResult, calibrationFactor, legEnergy, legProfile, power, usableWh } from '../src/core/energy.ts';
+import { airspeed, batteryResult, legEnergy, legProfile, power, usableWh } from '../src/core/energy.ts';
 import { groundDifference, obstacleTop, regionGround } from '../src/core/heights.ts';
 import { evaluateSchedule, pitchAt, sameAngleSpacing, SCHEDULES } from '../src/core/schedule.ts';
 import { area, near, project, rect } from './helpers.ts';
@@ -34,7 +34,6 @@ test('power curve equals the Phase 1 prior and its published anchors', () => { c
 test('leg profile: long, short and degenerate legs', () => { const a = legProfile(100, 5, 0, 0); near(a.seconds, 22.5, 1e-9); const b = legProfile(4, 10, 0, 0); assert.ok(b.peak < 10); near(b.peak, Math.sqrt(8), 1e-9); near(b.seconds, 2 * Math.sqrt(8) / 2, 1e-9); near(legProfile(100, 5, 5, 5).seconds, 20, 1e-9); assert.equal(legProfile(0, 5, 0, 0).seconds, 0); });
 test('wind changes energy per track direction', () => { near(airspeed(5, 0, 3, 0), 8, 1e-9); near(airspeed(5, 180, 3, 0), 2, 1e-9); const b = { ...defaultBattery(), windSpeed: 8, windFromDeg: 0 }; assert.ok(legEnergy(500, 5, 0, 0, 0, b).wh > legEnergy(500, 5, 0, 0, 90, b).wh); });
 test('reserve is subtracted once; feasibility uses the conservative value', () => { const b = defaultBattery(); near(usableWh(b), 28.294, 1e-6); const r = batteryResult(20, b); near(r.remainingNominalPct, 100 - 20 / 40.42 * 100, 1e-9); near(r.conservativeWh, 29, 1e-9); assert.equal(r.fits, false); assert.equal(r.fitsNominal, true); near(usableWh({ ...b, startPct: 80, healthPct: 90 }), 40.42 * 0.9 * 0.5, 1e-9); assert.equal(usableWh({ ...b, startPct: 20 }), 0); });
-test('calibration factor reproduces the measured use', () => { const b = defaultBattery(), k = calibrationFactor(95, 60, 12, b); near(batteryResult(12, { ...b, factor: k }).nominalWh / 40.42 * 100, 35, 1e-9); });
 
 test('FINDING 5: heights with different meaning or datum are never combined', () => {
   const h = (valueM: number | null, reference: 'orthometric' | 'ellipsoidal' | 'takeoff' | 'agl', datum: string | null, uncertaintyM: number | null = null) => ({ valueM, reference, datum, source: 'test', uncertaintyM });

@@ -2,7 +2,11 @@ import type { Issue, Mission, Project } from './types.ts';
 import { CAMERAS, MAVIC_AIR_2 } from './defaults.ts';
 import { heightForGsd, nadirGsd, shutterFor } from './camera.ts';
 import { dist, selfIntersects, type Frame } from './geo.ts';
-import { barriers, blocked } from './avoid.ts';
+import { barriers, blocked, cornerEnvelope, envelopeBlocked } from './avoid.ts';
+import { checkHeights, elevation, legHeights, type LegHeights } from './elevation.ts';
+import { terrainReference } from './terrain.ts';
+import type { ReturnAnalysis } from './returns.ts';
+import type { Simulation } from './simulate.ts';
 import { obstacleTop, regionGround } from './heights.ts';
 import { passGeometry, passSpecs, planHeight, settingsKey } from './planner.ts';
 import { segmentsOf, type PlanComparison, type Predicted } from './execution.ts';
@@ -57,26 +61,51 @@ export function areaIssues(p: Project, f: Frame): Issue[] {
   if (assumed.length) out.push({ code: 'ground-assumed', severity: 'warning', params: { names: assumed.map(a => a.name).join(', ') } });
   return out;
 }
-export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: Predicted; comparison: PlanComparison | null; battery: ReturnType<typeof batteryResult>; coverage: Coverage | null }): Issue[] {
+export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: Predicted; comparison: PlanComparison | null; battery: ReturnType<typeof batteryResult>; coverage: Coverage | null; sim: Simulation; returns: ReturnAnalysis | null; legs: LegHeights[] }): Issue[] {
   const out: Issue[] = [], add = (code: string, severity: Issue['severity'], params?: Issue['params'], waypoints?: number[]) => out.push({ code, severity, ...(params ? { params } : {}), ...(waypoints ? { waypoints } : {}) });
   const w = m.waypoints, pos = w.map(x => f.xy(x.at));
   if (!p.takeoff) add('no-takeoff', 'warning');
   // Every leg is checked, including the flight out, connecting transits and the straight return.
   const hits = new Map<string, number[]>();
-  for (const g of segmentsOf(p, m, f)) { const b = blocked(g.a, g.b, barriers(p, f, g.heightM)); if (b) { const k = `${b.kind}|${b.name}|${g.kind === 'outbound' ? 'outbound' : g.kind === 'return' ? 'return' : 'leg'}`; (hits.get(k) ?? hits.set(k, []).get(k)!).push(Math.max(0, g.from)); } }
+  for (const g of segmentsOf(p, m, f)) { const b = blocked(g.a, g.b, barriers(p, f, g.heightM)); if (b) { const k = `${b.kind}|${b.name}|${g.from < 0 ? 'outbound' : g.to < 0 ? 'return' : 'leg'}`; (hits.get(k) ?? hits.set(k, []).get(k)!).push(Math.max(0, g.from)); } }
   for (const [k, legs] of hits) { const [kind, name, part] = k.split('|') as [string, string, string]; add(`${kind}-${part}`, 'error', { name, legs: legs.map(i => i + 1).join(', ') }, legs); }
-  const limit = p.settings.maxHeightM, high = w.flatMap((x, i) => x.heightM > limit + Math.max(0, ...p.areas.filter(a => a.kind === 'region').map(a => regionGround(p, a).offsetM)) + 1e-6 ? [i] : []);
-  if (high.length) add('waypoint-above-limit', 'error', { max: limit, count: high.length }, high);
-  const low = w.flatMap((x, i) => x.heightM < 10 ? [i] : []); if (low.length) add('waypoint-low', 'warning', { count: low.length }, low);
+  // The whole area a rounded corner may sweep is checked again here, so manual edits and imported curves are covered too.
+  if (m.path === 'curved') {
+    const bad = new Map<string, number[]>(); let corners = 0;
+    for (let i = 1; i < w.length - 1; i++) { if (w[i]!.cornerM <= 0) continue; corners++; const b = envelopeBlocked(cornerEnvelope(pos[i - 1]!, pos[i]!, pos[i + 1]!, w[i]!.cornerM), barriers(p, f, Math.min(w[i - 1]!.heightM, w[i]!.heightM, w[i + 1]!.heightM))); if (b) (bad.get(b.name) ?? bad.set(b.name, []).get(b.name)!).push(i); }
+    for (const [name, at] of bad) add('corner-conflict', 'error', { name, count: at.length }, at);
+    if (corners && p.areas.some(a => a.kind === 'nofly' || a.kind === 'obstacle')) add('corner-model', 'info');
+  }
+  const s = p.settings, h = checkHeights(p, m, f, o.legs), limit = s.maxHeightM, e = elevation(p, f);
+  if (h.above.length) add('waypoint-above-limit', 'error', { max: limit, count: h.above.length, agl: r1(h.worstAglM) }, h.above);
+  if (h.legsAbove.length) add('leg-above-limit', 'error', { max: limit, count: h.legsAbove.length, agl: r1(h.worstLegAglM) }, h.legsAbove);
+  if (h.maybeAbove.length) add('waypoint-maybe-above', 'warning', { max: limit, count: h.maybeAbove.length }, h.maybeAbove);
+  if (h.marginal.length) add('agl-marginal', 'info', { max: limit, count: h.marginal.length }, h.marginal);
+  if (h.collision.length) add('terrain-collision', 'error', { count: h.collision.length }, h.collision);
+  if (h.surfaceLow.length) add('surface-clearance', 'error', { count: h.surfaceLow.length, clearance: r1(h.minClearanceM!), margin: s.obstacleMarginM }, h.surfaceLow);
+  if (h.low.length) add('waypoint-low', 'warning', { count: h.low.length }, h.low);
+  if (e.any && h.unknownM > 1) add('ground-unknown', 'warning', { length: Math.round(h.unknownM), percent: Math.round(h.unknownM / Math.max(1, h.lengthM) * 100) });
+  if (s.maxRelativeM !== null) { const at = w.flatMap((x, i) => x.heightM > s.maxRelativeM! + 1e-6 ? [i] : []); if (at.length) add('relative-above-limit', 'error', { max: s.maxRelativeM, count: at.length }, at); }
+  if (s.maxAmslM !== null) {
+    const g = p.takeoff?.ground, l = p.terrain.find(x => x.reference === 'orthometric' && terrainReference(p, x).from === 'layer'), z = g && g.valueM !== null && g.reference === 'orthometric' ? g.valueM : l ? terrainReference(p, l).zM : null;
+    if (z === null) add('amsl-unknown', 'warning', { max: s.maxAmslM }); else { const at = w.flatMap((x, i) => z + x.heightM > s.maxAmslM! + 1e-6 ? [i] : []); if (at.length) add('amsl-above-limit', 'error', { max: s.maxAmslM, count: at.length }, at); }
+  }
+  if (o.returns) {
+    const bad = o.returns.paths.filter(x => x.status === 'conflict'), over = o.returns.paths.filter(x => x.remainingConservativePct < 0);
+    if (bad.length) add('rth-conflict', 'warning', { count: bad.length, total: o.returns.paths.length, names: [...new Set(bad.flatMap(x => [...x.noFly, ...x.obstacles]))].join(', ') || '-' }, bad.map(x => x.waypoint));
+    if (over.length) add('rth-energy', 'warning', { count: over.length }, over.map(x => x.waypoint));
+    if (o.returns.rthAltM === null) add('rth-altitude-unset', 'warning', { height: r1(o.returns.assumedAltM) });
+  }
   const fast = w.flatMap((x, i) => x.speed > MAVIC_AIR_2.maxSpeed || x.speed <= 0 ? [i] : []); if (fast.length) add('waypoint-speed', 'error', { max: MAVIC_AIR_2.maxSpeed }, fast);
-  if (w.some(x => x.heightRef === 'agl')) add('agl-waypoints', 'warning');
+  if (w.some(x => x.heightRef === 'agl')) add(e.hasTerrain ? 'agl-converted' : 'agl-waypoints', 'warning');
   if (p.takeoff) { const far = Math.max(0, ...pos.map(q => dist(q, f.xy(p.takeoff!.at)))); if (far > 500) add('vlos', 'warning', { distance: Math.round(far) }); }
   if (m.lostCaptureM > 0.5) add('lost-capture', 'warning', { length: Math.round(m.lostCaptureM) });
   if (o.predicted.tooFast.length) add('missed-photos', 'error', { count: o.predicted.missed }, o.predicted.tooFast);
   if (o.predicted.unknownPitch) add('pitch-free', 'warning', { count: o.predicted.unknownPitch });
   if (o.comparison && (o.comparison.missing || o.comparison.extra)) add('plan-mismatch', 'warning', { missing: o.comparison.missing, extra: o.comparison.extra });
   if (o.coverage && o.coverage.cells.length) { if (o.coverage.share1 < 0.995) add('coverage-gap', 'warning', { percent: r1((1 - o.coverage.share1) * 100) }); else if (o.coverage.share3 < 0.99) add('coverage-thin', 'warning', { percent: r1((1 - o.coverage.share3) * 100) }); }
-  if (!o.battery.fitsNominal) add('battery-no', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); else if (!o.battery.fits) add('battery-conservative', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) });
+  if (!o.sim.complete) { if (!o.battery.fits) add('battery-no-survey', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); }
+  else if (!o.battery.fitsNominal) add('battery-no', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); else if (!o.battery.fits) add('battery-conservative', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) });
   if (!o.battery.calibrated) add('battery-uncalibrated', 'info');
   if (m.origin !== 'manual' && m.settingsKey !== settingsKey(p)) add('stale', 'warning');
   if (m.waypoints.length === 1) add('one-waypoint', 'error');

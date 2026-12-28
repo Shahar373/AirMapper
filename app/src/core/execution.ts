@@ -65,6 +65,7 @@ export function comparePlan(planned: CaptureEvent[], predicted: CaptureEvent[], 
 /** Purpose of the leg from waypoint i to i + 1. Every leg has exactly one kind, so nothing is counted twice. */
 export function legKind(wps: Waypoint[], pos: XY[], i: number): FlightSegmentKind {
   const a = wps[i]!, b = wps[i + 1]!;
+  if (b.role === 'return') return 'return';
   if (a.trigger.kind !== 'none') return 'capture';
   if (a.role === 'stop' && b.role === 'stop' && a.passId === b.passId) {
     const h = a.heading.mode === 'fixed' && b.heading.mode === 'fixed' && angleDiff(a.heading.deg, b.heading.deg) > 1;
@@ -73,6 +74,7 @@ export function legKind(wps: Waypoint[], pos: XY[], i: number): FlightSegmentKin
   }
   return a.passId !== null && a.passId === b.passId ? 'turn' : 'transit';
 }
+/** Every leg flown under mission control or assumed after it. `from: -1` is the flight from take-off, `to: -1` the straight flight home. */
 export function segmentsOf(p: Project, m: Mission, f: Frame) {
   const pos = m.waypoints.map(w => f.xy(w.at)), out: { from: number; to: number; kind: FlightSegmentKind; lengthM: number; a: XY; b: XY; heightM: number }[] = [];
   const home = p.takeoff ? f.xy(p.takeoff.at) : null, n = pos.length;

@@ -50,3 +50,4 @@ dialog{width:min(520px,94vw);max-height:90vh;padding:0;border:1px solid var(--li
 @media(max-width:1380px){.tb span{display:none}.tb.primary span{display:inline}}
 @media(max-width:1080px){#mission{width:300px}#inspector{width:290px}#hint{max-width:90%}}
 @media(prefers-reduced-motion:no-preference){.section summary svg{transition:transform .15s}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px}.tag.warn{border-color:var(--warn);color:var(--warn)}.alt.warning{border-color:var(--warn)}table.returns td{white-space:normal}

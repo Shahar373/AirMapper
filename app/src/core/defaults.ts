@@ -1,6 +1,6 @@
 import type { AircraftProfile, Area, AreaKind, BatterySettings, CameraMode, CameraProfile, HeightValue, LL, Project, Settings } from './types.ts';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.9.0';
 
 export const MAVIC_AIR_2: AircraftProfile = {
   id: 'mavic-air-2', name: 'DJI Mavic Air 2', maxSpeed: 12, maxClimb: 4, maxDescent: 3, batteryWh: 40.42, massKg: 0.57, wind: 10,
@@ -25,11 +25,11 @@ export const defaultSettings = (): Settings => ({
   sparsePitch: -60, sparseLineSpacingM: 45, sparseFrontOverlap: 0.70,
   execution: 'continuous', trigger: 'distance', intervalS: 3, speed: null, shutterInv: 1000, maxBlurPx: 0.5,
   bearing: null, entry: 'auto', oneWay: false, marginM: 0, turnM: 5, heading: 'course', headingDeg: 0,
-  transitSpeed: 8, settleS: 2, cameraDelayS: 1, noFlyMarginM: 5, obstacleMarginM: 10, optimizeFor: 'energy',
+  transitSpeed: 8, settleS: 2, cameraDelayS: 1, noFlyMarginM: 5, obstacleMarginM: 10, horizontalUncertaintyM: 1.5, maxRelativeM: null, maxAmslM: null, optimizeFor: 'energy',
 });
 export const defaultBattery = (): BatterySettings => ({
   capacityWh: MAVIC_AIR_2.batteryWh, healthPct: 100, startPct: 100, reservePct: 30, factor: 1, conservativeFactor: 1.45,
-  calibrated: null, windSpeed: 0, windFromDeg: 0, takeoffLandingS: 20,
+  records: [], calibrated: null, windSpeed: 0, windFromDeg: 0, takeoffLandingS: 20,
 });
 export const unknownHeight = (reference: HeightValue['reference'] = 'takeoff'): HeightValue =>
   ({ valueM: null, reference, datum: null, source: 'unknown', uncertaintyM: null });
@@ -42,7 +42,7 @@ export const newArea = (kind: AreaKind, name: string, ring: LL[], holes: LL[][] 
 export function newProject(name = 'Untitled'): Project {
   const now = new Date().toISOString();
   return {
-    format: 'airmapper-project', schemaVersion: 1, appVersion: APP_VERSION, name, notes: '', createdAt: now, modifiedAt: now,
-    aircraft: 'mavic-air-2', takeoff: null, areas: [], pois: [], settings: defaultSettings(), battery: defaultBattery(), mission: null,
+    format: 'airmapper-project', schemaVersion: 2, appVersion: APP_VERSION, name, notes: '', createdAt: now, modifiedAt: now,
+    aircraft: 'mavic-air-2', takeoff: null, terrain: [], areas: [], pois: [], settings: defaultSettings(), battery: defaultBattery(), returnHome: { rthAltitudeM: null, rthSpeed: 8 }, mission: null,
   };
 }

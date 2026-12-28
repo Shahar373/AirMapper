@@ -1,4 +1,5 @@
 import type { BatterySettings } from './types.ts';
+import { calibration } from './calibration.ts';
 import { rad } from './geo.ts';
 
 // Rotary-wing power curve fitted to three published figures (33 min hover, 34 min at 5 m/s, 18.5 km). Uncalibrated.
@@ -50,13 +51,10 @@ export function verticalEnergy(dh: number, b: BatterySettings) {
 /** Energy available between the starting charge and the reserve. The reserve is subtracted here and nowhere else. */
 export const usableWh = (b: BatterySettings) => b.capacityWh * b.healthPct / 100 * Math.max(0, b.startPct - b.reservePct) / 100;
 export function batteryResult(modelWh: number, b: BatterySettings) {
-  const full = b.capacityWh * b.healthPct / 100, nominal = modelWh * b.factor, conservative = nominal * b.conservativeFactor;
+  const full = b.capacityWh * b.healthPct / 100, cal = calibration(b), nominal = modelWh * cal.factor, conservative = nominal * b.conservativeFactor;
   return {
     nominalWh: nominal, conservativeWh: conservative, usableWh: usableWh(b), reserveWh: full * b.reservePct / 100,
     remainingNominalPct: b.startPct - nominal / full * 100, remainingConservativePct: b.startPct - conservative / full * 100,
-    fits: conservative <= usableWh(b) + 1e-9, fitsNominal: nominal <= usableWh(b) + 1e-9, calibrated: b.calibrated !== null,
+    fits: conservative <= usableWh(b) + 1e-9, fitsNominal: nominal <= usableWh(b) + 1e-9, calibrated: cal.source !== 'none', calibration: cal,
   };
 }
-/** Calibration factor from one flown mission: battery used, divided by the uncorrected model value. */
-export const calibrationFactor = (startPct: number, endPct: number, modelWh: number, b: BatterySettings) =>
-  (startPct - endPct) / 100 * b.capacityWh * b.healthPct / 100 / modelWh;

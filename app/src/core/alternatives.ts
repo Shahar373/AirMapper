@@ -30,7 +30,7 @@ export function alternatives(p: Project): AlternativesResult {
     const bad = a.issues.some(i => i.severity === 'error' && !i.code.startsWith('battery'));
     if (bad) return null;
     const differs = KEYS.filter(k => settings[k] !== s0[k] && (NAMES[k]?.includes(settings.type) ?? true)).map(k => ({ key: k, from: s0[k] as string | number | null, to: settings[k] as string | number | null }));
-    return { id, settings, analysis: a, index: geometryIndex(a.coverage!, nadirGsd(cam, settings.heightM), ref), fits: a.battery!.fits, differs };
+    return { id, settings, analysis: a, index: geometryIndex(a.coverage!, nadirGsd(cam, settings.heightM), ref), fits: a.feasibility.status === 'feasible', differs };
   };
   const minimal = { frontOverlap: limits.front, sideOverlap: limits.side }, out: Alternative[] = [];
   const eco = run('eco', { type: 'nadir', ...minimal }); if (eco) out.push(eco);

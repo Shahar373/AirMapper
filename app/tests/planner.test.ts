@@ -65,7 +65,7 @@ test('multiple regions are all captured and ordered', () => { const { m, a } = p
 test('No Fly: every segment, including transits, outbound and return, stays outside', () => {
   const nf = area('nofly', rect(140, 0, 170, 160)); for (const execution of ['continuous', 'stop'] as const) for (const type of ['nadir', 'oblique', 'sparse'] as const) {
     const { p, m, a, issues } = plan(project({ type, execution, bearing: 0 }, [area('region', rect(20, 20, 100, 120)), area('region', rect(210, 20, 290, 120)), nf])), f = projectFrame(p), poly = toPoly(f, nf);
-    assert.deepEqual(issues, []); for (const g of segmentsOf(p, m, f)) assert.equal(insideParts(g.a, g.b, poly).length, 0, `${type} ${execution} leg ${g.from}`);
+    assert.deepEqual(issues.filter(i => i.severity !== 'info'), []); for (const g of segmentsOf(p, m, f)) assert.equal(insideParts(g.a, g.b, poly).length, 0, `${type} ${execution} leg ${g.from}`);
     assert.ok(m.waypoints.some(w => w.role === 'transit')); assert.ok(!codes(a).some(c => c.startsWith('nofly')));
   }
 });

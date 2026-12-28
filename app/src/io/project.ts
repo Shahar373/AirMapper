@@ -1,8 +1,8 @@
-import type { Area, BatterySettings, HeightValue, LL, Mission, Project, Settings, Waypoint } from '../core/types.ts';
+import type { Area, BatterySettings, CalibrationRecord, TerrainLayer, HeightValue, LL, Mission, Project, Settings, Waypoint } from '../core/types.ts';
 import { APP_VERSION, defaultBattery, defaultSettings, newProject, unknownHeight } from '../core/defaults.ts';
 
 export class ProjectError extends Error { code: string; params: Record<string, string | number>; constructor(code: string, params: Record<string, string | number> = {}) { super(code); this.code = code; this.params = params; } }
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export function serialize(p: Project, assumptions: string[] = []): string {
   return JSON.stringify({ ...p, appVersion: APP_VERSION, schemaVersion: SCHEMA_VERSION, assumptions }, null, 1) + '\n';
@@ -27,10 +27,11 @@ const SET_RULES: { [K in keyof Settings]: (x: unknown, p: string) => Settings[K]
   obliquePitch: (x, p) => num(x, p, -90, -30), doublePitch: (x, p) => num(x, p, -90, -30), sparsePitch: (x, p) => num(x, p, -90, -30), sparseLineSpacingM: (x, p) => num(x, p, 2, 1000), sparseFrontOverlap: (x, p) => num(x, p, 0, 0.95),
   execution: (x, p) => one(x, ['continuous', 'stop'], p), trigger: (x, p) => one(x, ['distance', 'time'], p), intervalS: (x, p) => num(x, p, 0.5, 60), speed: (x, p) => nul(x, v => num(v, p, 0.1, 15)), shutterInv: (x, p) => num(x, p, 10, 8000), maxBlurPx: (x, p) => num(x, p, 0.1, 5),
   bearing: (x, p) => nul(x, v => num(v, p, -360, 360)), entry: (x, p) => x === 'auto' ? 'auto' : num(x, p, 0, 3) as 0 | 1 | 2 | 3, oneWay: (x, p) => typeof x === 'boolean' ? x : fail(p), marginM: (x, p) => num(x, p, 0, 500), turnM: (x, p) => num(x, p, 0, 100), heading: (x, p) => one(x, ['course', 'fixed'], p), headingDeg: (x, p) => num(x, p, -360, 360),
-  transitSpeed: (x, p) => num(x, p, 0.5, 15), settleS: (x, p) => num(x, p, 0, 30), cameraDelayS: (x, p) => num(x, p, 0, 30), noFlyMarginM: (x, p) => num(x, p, 0, 500), obstacleMarginM: (x, p) => num(x, p, 0, 200), optimizeFor: (x, p) => one(x, ['energy', 'time', 'distance'], p),
+  transitSpeed: (x, p) => num(x, p, 0.5, 15), settleS: (x, p) => num(x, p, 0, 30), cameraDelayS: (x, p) => num(x, p, 0, 30), noFlyMarginM: (x, p) => num(x, p, 0, 500), obstacleMarginM: (x, p) => num(x, p, 0, 200), horizontalUncertaintyM: (x, p) => num(x, p, 0, 50), maxRelativeM: (x, p) => nul(x, v => num(v, p, 1, 1000)), maxAmslM: (x, p) => nul(x, v => num(v, p, -500, 9000)), optimizeFor: (x, p) => one(x, ['energy', 'time', 'distance'], p),
 };
+const record = (x: unknown, p: string): CalibrationRecord => { const o = obj(x, p), pc = (v: unknown, k: string) => num(v, `${p}.${k}`, 0, 100), sec = (v: unknown, k: string) => nul(v, y => num(y, `${p}.${k}`, 0, 1e5)); return { id: str(o.id, p, 60), date: str(o.date, p, 40), use: o.use !== false, startPct: pc(o.startPct, 'startPct'), endPct: pc(o.endPct, 'endPct'), modelWh: num(o.modelWh, p + '.modelWh', 0, 1000), capacityWh: num(o.capacityWh, p + '.capacityWh', 1, 200), plannedS: sec(o.plannedS, 'plannedS'), actualS: sec(o.actualS, 'actualS'), route: str(o.route ?? '', p, 200), distanceM: nul(o.distanceM, v => num(v, p, 0, 1e6)), windSpeed: nul(o.windSpeed, v => num(v, p, 0, 40)), temperatureC: nul(o.temperatureC, v => num(v, p, -50, 70)), condition: str(o.condition ?? '', p, 300), note: str(o.note ?? '', p) }; };
 const BAT_RULES: { [K in keyof BatterySettings]: (x: unknown, p: string) => BatterySettings[K] } = {
-  capacityWh: (x, p) => num(x, p, 1, 200), healthPct: (x, p) => num(x, p, 10, 110), startPct: (x, p) => num(x, p, 1, 100), reservePct: (x, p) => num(x, p, 0, 90), factor: (x, p) => num(x, p, 0.2, 5), conservativeFactor: (x, p) => num(x, p, 1, 5),
+  records: (x, p) => list(x, p, 500).map((r, i) => record(r, `${p}[${i}]`)), capacityWh: (x, p) => num(x, p, 1, 200), healthPct: (x, p) => num(x, p, 10, 110), startPct: (x, p) => num(x, p, 1, 100), reservePct: (x, p) => num(x, p, 0, 90), factor: (x, p) => num(x, p, 0.2, 5), conservativeFactor: (x, p) => num(x, p, 1, 5),
   calibrated: (x, p) => nul(x, v => { const o = obj(v, p); return { date: str(o.date, p), note: str(o.note ?? '', p) }; }), windSpeed: (x, p) => num(x, p, 0, 40), windFromDeg: (x, p) => num(x, p, -360, 360), takeoffLandingS: (x, p) => num(x, p, 0, 600),
 };
 /** Checks one settings value typed by the user. Returns undefined when it is out of range. */
@@ -53,7 +54,7 @@ function waypoint(x: unknown, i: number): Waypoint {
     heading: hm === 'fixed' ? { mode: hm, deg: num(h.deg, p + '.heading', -360, 720) } : { mode: hm }, pitch: pm === 'fixed' ? { mode: pm, deg: num(g.deg, p + '.pitch', -180, 90) } : { mode: pm }, poiId: nul(o.poiId, v => str(v, p, 60)), cornerM: num(o.cornerM, p + '.cornerM', 0, 2000),
     trigger: tk === 'distance' ? { kind: tk, valueM: num(t.valueM, p + '.trigger', 0, 10000) } : tk === 'time' ? { kind: tk, valueS: num(t.valueS, p + '.trigger', 0, 10000) } : { kind: 'none' },
     actions: list(o.actions ?? [], p + '.actions', 100).map((a, k) => { const q = obj(a, `${p}.actions[${k}]`); return { type: one(q.type, ['stay', 'photo', 'recordStart', 'recordStop', 'rotate', 'tilt'], `${p}.actions[${k}].type`), value: num(q.value ?? 0, `${p}.actions[${k}].value`, -1000, 1000) }; }),
-    role: one(o.role ?? 'manual', ['runin', 'capture', 'runout', 'transit', 'stop', 'manual'], p + '.role'), passId: nul(o.passId, v => str(v, p, 60)), ...(isObj(o.extra) ? { extra: Object.fromEntries(Object.entries(o.extra).map(([k, v]) => [k.slice(0, 100), String(v).slice(0, 500)])) } : {}) };
+    role: one(o.role ?? 'manual', ['runin', 'capture', 'runout', 'transit', 'stop', 'manual', 'return'], p + '.role'), passId: nul(o.passId, v => str(v, p, 60)), ...(isObj(o.extra) ? { extra: Object.fromEntries(Object.entries(o.extra).map(([k, v]) => [k.slice(0, 100), String(v).slice(0, 500)])) } : {}) };
 }
 function mission(x: unknown): Mission {
   const o = obj(x, 'mission'), TYPES = ['nadir', 'double', 'oblique', 'sparse', 'manual'] as const;
@@ -62,7 +63,12 @@ function mission(x: unknown): Mission {
     passes: list(o.passes ?? [], 'mission.passes', 10000).map((c, i) => { const p = `mission.passes[${i}]`, q = obj(c, p); return { id: str(q.id, p, 60), regionId: str(q.regionId, p, 60), purpose: one(q.purpose, ['nadir', 'oblique', 'manual'], p), bearingDeg: num(q.bearingDeg, p), pitchDeg: num(q.pitchDeg, p), photoSpacingM: num(q.photoSpacingM, p, 0.01), lineSpacingM: num(q.lineSpacingM, p, 0), speed: num(q.speed, p, 0), lines: num(q.lines, p, 0), photos: num(q.photos, p, 0) }; }),
     lostCaptureM: num(o.lostCaptureM ?? 0, 'mission.lostCaptureM', 0), settingsKey: str(o.settingsKey ?? '', 'mission.settingsKey', 5e6), gridBearingDeg: nul(o.gridBearingDeg, v => num(v, 'mission.gridBearingDeg')) };
 }
-/** Reads and checks a project file. Throws ProjectError with a code and the failing path. */
+function terrain(x: unknown, i: number): TerrainLayer {
+  const p = `terrain[${i}]`, o = obj(x, p), width = num(o.width, p + '.width', 2, 4096), height = num(o.height, p + '.height', 2, 4096), data = str(o.data, p + '.data', 5e7);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || !/^[A-Za-z0-9+/]*={0,2}$/.test(data) || data.length !== Math.ceil(width * height * 2 / 3) * 4) fail(p + '.data');
+  return { id: str(o.id, p, 60), name: str(o.name, p, 200), role: one(o.role, ['ground', 'surface'], p + '.role'), kind: one(o.kind, ['DTM', 'DSM', 'DEM'], p + '.kind'), reference: one(o.reference, ['orthometric', 'ellipsoidal', 'unknown'], p + '.reference'), datum: nul(o.datum, v => str(v, p, 100)), uncertaintyM: nul(o.uncertaintyM, v => num(v, p, 0, 1000)), source: str(o.source ?? '', p), date: str(o.date ?? '', p, 40), crs: str(o.crs ?? '', p, 100), nativeResM: num(o.nativeResM, p, 0, 1e6), resampleErrorM: num(o.resampleErrorM ?? 0, p, 0), lat0: num(o.lat0, p, -90, 90), lon0: num(o.lon0, p, -180, 180), dLat: num(o.dLat, p, 1e-9, 10), dLon: num(o.dLon, p, 1e-9, 10), width, height, scaleM: num(o.scaleM, p, 1e-6, 100), offsetM: num(o.offsetM, p, -20000, 20000), data };
+}
+/** Reads and checks a project file. Version 1 files (AirMapper 0.5) are upgraded: nothing is dropped, and new fields get neutral defaults. Throws ProjectError with a code and the failing path. */
 export function parseProject(text: string): Project {
   let raw: unknown; try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new ProjectError('project-json'); }
   if (!isObj(raw) || raw.format !== 'airmapper-project') throw new ProjectError('project-format');
@@ -70,7 +76,7 @@ export function parseProject(text: string): Project {
   if (raw.schemaVersion > SCHEMA_VERSION) throw new ProjectError('project-newer', { version: raw.schemaVersion, supported: SCHEMA_VERSION });
   const d = newProject();
   return { ...d, name: str(raw.name ?? d.name, 'name', 200), notes: str(raw.notes ?? '', 'notes', 20000), createdAt: str(raw.createdAt ?? d.createdAt, 'createdAt', 40), modifiedAt: str(raw.modifiedAt ?? d.modifiedAt, 'modifiedAt', 40), aircraft: one(raw.aircraft ?? 'mavic-air-2', ['mavic-air-2'], 'aircraft'),
-    takeoff: nul(raw.takeoff, t => { const o = obj(t, 'takeoff'); return { at: ll(o.at, 'takeoff.at'), ground: height(o.ground, 'takeoff.ground') }; }), areas: list(raw.areas ?? [], 'areas', 2000).map(area),
+    takeoff: nul(raw.takeoff, t => { const o = obj(t, 'takeoff'); return { at: ll(o.at, 'takeoff.at'), ground: height(o.ground, 'takeoff.ground') }; }), terrain: list(raw.terrain ?? [], 'terrain', 20).map(terrain), returnHome: (o => ({ rthAltitudeM: nul(o.rthAltitudeM, v => num(v, 'returnHome.rthAltitudeM', 1, 500)), rthSpeed: num(o.rthSpeed ?? d.returnHome.rthSpeed, 'returnHome.rthSpeed', 0.5, 19) }))(obj(raw.returnHome ?? {}, 'returnHome')), areas: list(raw.areas ?? [], 'areas', 2000).map(area),
     pois: list(raw.pois ?? [], 'pois', 2000).map((x, i) => { const p = `pois[${i}]`, o = obj(x, p); return { id: str(o.id, p, 60), name: str(o.name, p, 200), at: ll(o.at, p), heightM: num(o.heightM, p, -1000, 10000), heightRef: one(o.heightRef, ['takeoff', 'agl'], p) }; }),
     settings: group(raw.settings, SET_RULES, defaultSettings(), 'settings'), battery: group(raw.battery, BAT_RULES, defaultBattery(), 'battery'), mission: nul(raw.mission, mission) };
 }

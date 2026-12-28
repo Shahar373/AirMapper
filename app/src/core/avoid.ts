@@ -1,5 +1,5 @@
 import type { Project, XY } from './types.ts';
-import { buffer, dist, inPoly, segmentHits, type Frame, type Poly } from './geo.ts';
+import { buffer, dist, inPoly, inRing, segmentHits, type Frame, type Poly } from './geo.ts';
 import { obstacleTop } from './heights.ts';
 
 export type Barrier = { id: string; name: string; kind: 'nofly' | 'obstacle'; raw: Poly; zone: Poly; nodes: XY[]; box: [number, number, number, number] };
@@ -31,7 +31,7 @@ export function barriers(p: Project, f: Frame, flightHeightM: number): Barrier[]
   for (const a of p.areas) {
     if (a.kind !== 'nofly' && a.kind !== 'obstacle') continue;
     if (a.kind === 'obstacle') { const { topM } = obstacleTop(p, a); if (topM !== null && flightHeightM >= topM + s.obstacleMarginM) continue; }
-    out.push({ id: a.id, name: a.name, kind: a.kind, ...shape(f, a, a.kind === 'nofly' ? s.noFlyMarginM : s.obstacleMarginM) });
+    out.push({ id: a.id, name: a.name, kind: a.kind, ...shape(f, a, a.kind === 'nofly' ? s.noFlyMarginM + s.horizontalUncertaintyM : s.obstacleMarginM + s.horizontalUncertaintyM) });
   }
   return out;
 }
@@ -42,6 +42,22 @@ export function blocked(a: XY, b: XY, bs: Barrier[]): Barrier | null {
     if (segmentHits(a, b, o.zone)) return o;
   }
   return null;
+}
+/** True when a triangle and a polygon share any area. Exact: edges are intersected, nothing is sampled. */
+export function triangleHits(a: XY, b: XY, c: XY, z: Poly): boolean {
+  return segmentHits(a, b, z) || segmentHits(b, c, z) || segmentHits(c, a, z) || z.ring.some(q => inRing(q, [a, b, c]));
+}
+/**
+ * Area that a rounded corner can sweep. Litchi does not publish its curve. Any curve that leaves the first leg at the cut point,
+ * joins the second leg at the other cut point and does not overshoot stays inside this triangle.
+ */
+export function cornerEnvelope(a: XY, b: XY, c: XY, r: number): [XY, XY, XY] {
+  const la = dist(a, b) || 1e-9, lc = dist(b, c) || 1e-9, ra = Math.min(1, r / la), rc = Math.min(1, r / lc);
+  return [[b[0] + (a[0] - b[0]) * ra, b[1] + (a[1] - b[1]) * ra], b, [b[0] + (c[0] - b[0]) * rc, b[1] + (c[1] - b[1]) * rc]];
+}
+export function envelopeBlocked(e: [XY, XY, XY], bs: Barrier[]): Barrier | null {
+  const xs = e.map(q => q[0]), ys = e.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return bs.find(o => x1 >= o.box[0] && x0 <= o.box[2] && y1 >= o.box[1] && y0 <= o.box[3] && triangleHits(...e, o.zone)) ?? null;
 }
 /** Shortest way from a to b around all barriers. Returns the points between them, or null when no way exists. */
 export function detour(a: XY, b: XY, bs: Barrier[]): XY[] | null {
