@@ -50,10 +50,6 @@ jobs:
         working-directory: app
       - uses: actions/download-artifact@v4
         with: { name: AirMapper-package, path: release }
-      # Temporary diagnosis of drawing speed
-      - run: npm ci && node scripts/build.mjs && npm i --no-save --no-package-lock playwright@1.63.0 && node scripts/render-check.mjs ${{ matrix.channel }}
-        working-directory: app
-        shell: bash
       # The packaged ZIP is extracted and opened through file://
       - run: node scripts/e2e.mjs --channel ${{ matrix.channel }}
         working-directory: app
