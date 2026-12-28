@@ -82,7 +82,11 @@ Hold and slew takes the photo at the start of a leg whose two ends share one pit
 4. A Mavic 2 Pro user measured about 1.5 s real minimum whatever was requested (9974). Requested and actual timing differ.
 5. Rolling-shutter readout adds distortion if the gimbal is still moving.
 
-### Even if it works, it saves little battery
+### The battery benefit depends on the scenario
+
+**Corrected in Phase 2.** Phase 1 used one analytic model with equal photo counts for strategies that fly different routes. It stays in `prototypes/reference-models/strategies.mjs` as a documented baseline. The production planner computes real routes, and [STRATEGY_STUDY.md](STRATEGY_STUDY.md) replaces the general conclusion: the battery benefit of alternating pitch is a **scenario-dependent hypothesis**, small when the photo interval limits speed and larger when it does not.
+
+The Phase 1 example, for one site at 3 s:
 
 While the camera interval limits speed, *N* photos need at least *N* x interval seconds. Interleaving two angles on one line halves the distance, but the aircraft must fly at half the speed. The reference model gives 14.1 min interleaved and 14.5 min as two fixed-pitch passes, for the same 224 photos. See `SMART3D_RESEARCH.md`.
 

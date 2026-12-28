@@ -27,19 +27,21 @@ The papers use other aircraft and sites, and most were read only as abstracts or
 
 ## Main finding: the photo interval is the budget
 
+**Corrected in Phase 2.** Phase 1 used one analytic model with equal photo counts for strategies that fly different routes. It stays in `prototypes/reference-models/strategies.mjs` as a documented baseline. The production planner computes real routes, and [STRATEGY_STUDY.md](STRATEGY_STUDY.md) replaces the general conclusion: the battery benefit of alternating pitch is a **scenario-dependent hypothesis**, small when the photo interval limits speed and larger when it does not.
+
 While the camera interval limits speed:
 
 ```
 capture time >= number of photos x interval
 ```
 
-At 3 s, 1/1000 s and 50 m, interleaving angles changes the *distance* but hardly the *time*. Between 2 and 5 m/s this aircraft's estimated power is almost flat, about 71-73 W, so energy follows time.
+At 3 s, 1/1000 s and 50 m, in this one example, interleaving angles changes the *distance* but hardly the *time*. Between 2 and 5 m/s this aircraft's estimated power is almost flat, about 71-73 W, so energy follows time.
 
 Under the pessimistic energy case and a 30% reserve, one battery supports **about 290 photos at 3 s before any turns**. That estimate is uncalibrated. The useful question is therefore which photos to take, not how fast the gimbal can alternate.
 
 ## Strategy comparison
 
-Analytic model: flat 100 x 100 m area, 50 m height, 80/70 overlap per angle, 3 s interval, 50 m transit each way, 25 m oblique margin. Line spacing uses the nadir footprint. Reproduce it with `node prototypes/reference-models/tables.mjs`. "High" is the pessimistic energy; the budget after reserve is 28.3 Wh.
+Phase 1 analytic baseline, superseded by [STRATEGY_STUDY.md](STRATEGY_STUDY.md): flat 100 x 100 m area, 50 m height, 80/70 overlap per angle, 3 s interval, 50 m transit each way, 25 m oblique margin. Line spacing uses the nadir footprint. Reproduce it with `node prototypes/reference-models/tables.mjs`. "High" is the pessimistic energy; the budget after reserve is 28.3 Wh.
 
 | Strategy | Photos | Path (m) | Time (min) | Energy (Wh) | High (Wh) | Fits |
 |---|---|---|---|---|---|---|

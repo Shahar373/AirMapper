@@ -1,4 +1,6 @@
 // Analytic comparison of acquisition strategies over a flat rectangle. Planning arithmetic, not flight evidence.
+// PHASE 1 BASELINE, kept for reference. Strategies with equal photo counts share the same calculation here, so differences between
+// them are not meaningful. The production planner in app/src/core computes real routes; see docs/research/STRATEGY_STUDY.md.
 import { MA2_12MP as cam, nadirGsd } from './camera.mjs';
 import { maxCaptureSpeed } from './capture.mjs';
 import { leg, hover, climb, descend, sum, budgetWh, DEFAULTS } from './energy.mjs';

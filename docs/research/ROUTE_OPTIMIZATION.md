@@ -53,6 +53,6 @@ Coverage planning surveys and polygon methods (P-12, P-13), disjoint areas (P-14
 
 ## Reference value
 
-In the example case, interleaving two pitches cuts path length by 48% but time by about 3% (`SMART3D_RESEARCH.md`). A unit test checks this relation inside the analytic model.
+In the example case, interleaving two pitches cuts path length by 48% but time by about 3% (`SMART3D_RESEARCH.md`). A unit test checks this relation inside the analytic model. This is one scenario, not a general rule; see [STRATEGY_STUDY.md](STRATEGY_STUDY.md).
 
-Phase 2 must add tests for polygon splitting, line direction choice, start corner and no-fly transit.
+The production planner tests real routes, line direction and No Fly transit in `app/tests/planner.test.ts`.
