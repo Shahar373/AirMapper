@@ -89,7 +89,8 @@ function route(W: number, H: number, numbers: boolean, photos: boolean) {
     if (L > 60) { const an = Math.atan2(v[1] - u[1], v[0] - u[0]), x = (u[0] + v[0]) / 2, y = (u[1] + v[1]) / 2; g.save(); g.translate(x, y); g.rotate(an); g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.restore(); }
   }
   const shots = kinds?.predicted?.captures ?? [];
-  if (photos && shots.length) { let last: XY = [-99, -99]; for (const c of shots) { const q = px(c.at); if (q[0] < -9 || q[1] < -9 || q[0] > W + 9 || q[1] > H + 9 || Math.hypot(q[0] - last[0], q[1] - last[1]) < 3) continue; last = q; g.beginPath(); g.arc(q[0], q[1], 2.6, 0, 7); g.fillStyle = c.purpose === 'nadir' ? '#e8fbff' : '#ffe0bd'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.fill(); g.stroke(); } }
+  // One path per colour: thousands of single strokes are slow without a graphics card.
+  if (photos && shots.length) { let last: XY = [-99, -99]; const dots = { nadir: new Path2D(), other: new Path2D() }; for (const c of shots) { const q = px(c.at); if (q[0] < -9 || q[1] < -9 || q[0] > W + 9 || q[1] > H + 9 || Math.hypot(q[0] - last[0], q[1] - last[1]) < 3) continue; last = q; const d = c.purpose === 'nadir' ? dots.nadir : dots.other; d.moveTo(q[0] + 2.6, q[1]); d.arc(q[0], q[1], 2.6, 0, 7); } g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; for (const [d, col] of [[dots.nadir, '#e8fbff'], [dots.other, '#ffe0bd']] as const) { g.fillStyle = col; g.fill(d); g.stroke(d); } }
   let last: XY = [-99, -99];
   pts.forEach((q, i) => {
     const w = m.waypoints[i]!, on = state.wps.has(w.id); if (q[0] < -20 || q[1] < -20 || q[0] > W + 20 || q[1] > H + 20) return; const room = Math.hypot(q[0] - last[0], q[1] - last[1]) > 20, big = on || numbers && room && w.role !== 'runin' && w.role !== 'runout' || i === 0 || i === pts.length - 1;
