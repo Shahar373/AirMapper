@@ -686,6 +686,15 @@ const D: Record<string, Pair> = {
   'ap-partial': ['חלקי: פחות משלוש טיסות דומות', 'Partial: fewer than three similar flights'],
   'ap-different': ['אין טיסה דומה', 'No similar flight'],
   'ap-unknown': ['לא ידוע', 'Unknown'],
+  // Phase 4: background calculation
+  'calc-route': ['מסלול', 'Route'],
+  'calc-checks': ['בדיקות', 'Checks'],
+  'calc-coverage': ['כיסוי ובטיחות', 'Coverage and safety'],
+  'calc-stop': ['עצירה', 'Stop'],
+  'calc-again': ['חישוב מחדש', 'Calculate again'],
+  'calc-stopped': ['החישוב נעצר. המספרים אינם מעודכנים', 'Calculation stopped. The numbers are out of date'],
+  'calc-failed': ['החישוב נכשל: {error}', 'The calculation failed: {error}'],
+  'ex-wait': ['אפשר לייצא רק אחרי שהחישוב מסתיים', 'Export is possible only after the calculation ends'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

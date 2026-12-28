@@ -1,4 +1,5 @@
 // Strategy picker, the settings that belong to each strategy, and what every camera angle really gets.
+import { projectFrame } from '../core/planner.ts';
 import type { Area, FieldTest, MissionType, Settings } from '../core/types.ts';
 import { CAMERAS, newId } from '../core/defaults.ts';
 import { fPx } from '../core/camera.ts';
@@ -40,7 +41,7 @@ export function patternFields() {
 /** Settings of the structure strategies. */
 export function structureFields() {
   const p = state.project, x = s(), y = x.type; if (!isStructure(y) && !p.areas.some(a => a.kind === 'building' && a.overrides?.type)) return null;
-  const list = p.areas.filter(a => a.kind === 'building'), D = standoff(x), walls = y === 'facade' ? prisms(p, state.analysis.frame).solids.filter(o => o.kind === 'building' && (x.targetId === null || x.targetId === o.id)).slice(0, x.targetId ? 1 : list.length === 1 ? 1 : 0).flatMap(wallsOf) : [], f = fPx(CAMERAS[x.camera]);
+  const list = p.areas.filter(a => a.kind === 'building'), D = standoff(x), walls = y === 'facade' ? prisms(p, projectFrame(p)).solids.filter(o => o.kind === 'building' && (x.targetId === null || x.targetId === o.id)).slice(0, x.targetId ? 1 : list.length === 1 ? 1 : 0).flatMap(wallsOf) : [], f = fPx(CAMERAS[x.camera]);
   return section('structure', t('sec-structure'), true, selectField({ key: 'targetId', label: t('sr-target'), value: x.targetId ?? '', options: [['', t('sr-all')], ...list.map(a => [a.id, a.name] as [string, string])], set: v => patchSettings({ targetId: v || null, facades: null }) }),
     y !== 'roof' && [segmented({ key: 'standoff-by', label: t('sr-distance-by'), value: x.standoffM === null ? 'gsd' : 'm', options: [['gsd', t('by-gsd')], ['m', t('sr-standoff')]], set: v => patchSettings({ standoffM: v === 'm' ? Math.round(D * 10) / 10 : null }) }), x.standoffM === null ? [num('facadeGsdCm', t('sr-gsd'), 'cm/px', { step: 0.05 }), fact(t('sr-standoff'), val(D, 'm', 1))] : [num('standoffM', t('sr-standoff'), 'm'), fact(t('sr-gsd'), val(D / Math.cos(x.facadePitch * Math.PI / 180) / f * 100, 'cm/px', 2))], num('facadeFront', t('front'), '%', { scale: 100 }), num('facadeSide', t('sr-vertical'), '%', { scale: 100 }), y !== 'orbit' && num('levels', t('sr-levels'), '', { digits: 0, empty: t('auto') }), num('lowestM', t('sr-lowest'), 'm', { digits: 1 }), y === 'orbit' || y === 'levels' ? num('obliquePitch', t('sr-orbit-pitch'), '°') : num('facadePitch', t('sr-pitch'), '°')],
     (y === 'roof' || y === 'structure') && num('roofHeightM', t('sr-roof'), 'm', { empty: t('auto') }),

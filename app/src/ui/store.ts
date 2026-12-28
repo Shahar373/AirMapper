@@ -1,7 +1,9 @@
 import type { AreaKind, Issue, LL, Mission, Project, Settings } from '../core/types.ts';
 import { newProject } from '../core/defaults.ts';
-import { generate, settingsKey } from '../core/planner.ts';
+import { settingsKey } from '../core/planner.ts';
 import { analyse, type Analysis } from '../core/analysis.ts';
+import { calculate, halt } from './live.ts';
+import type { Stage } from './compute.ts';
 import type { Lang } from '../i18n.ts';
 
 export type Tool = 'select' | 'polygon' | 'rectangle' | 'circle' | 'line' | 'waypoint' | 'poi' | 'takeoff' | 'building' | 'exclusion' | 'distance' | 'area';
@@ -21,7 +23,9 @@ export const state = {
   /** Distance along the route under the pointer in the profile, metres. */
   probe: null as number | null,
   project: newProject(''), dirty: false, undo: [] as Project[], redo: [] as Project[],
-  analysis: null as unknown as Analysis, genIssues: [] as Issue[], importIssues: [] as Issue[], busy: false,
+  analysis: null as unknown as Analysis, genIssues: [] as Issue[], importIssues: [] as Issue[],
+  /** busy: the shown numbers are being replaced. fresh: they belong to the project as it is now. stopped: the user stopped the calculation. */
+  busy: false, fresh: false, stopped: false, stage: null as Stage | null, since: 0, failure: '',
   selection: { kind: 'none' } as Selection, wps: new Set<string>(), anchor: -1,
   tool: 'select' as Tool, drawKind: 'region' as DrawKind, draft: [] as LL[], cursor: null as LL | null, tab: 'objects' as Tab,
   prefs: read<Prefs>('prefs', { lang: 'he', theme: 'dark', basemap: 'streets', customUrl: '', customAttr: '', footprints: false, cells: [], profile: false, photos: true, numbers: true, returns: false, missionOpen: true, inspectorOpen: true, view: null }),
@@ -34,14 +38,31 @@ export function notify() { if (queued) return; queued = true; queueMicrotask(() 
 
 export function setPrefs(p: Partial<Prefs>) { state.prefs = { ...state.prefs, ...p }; write('prefs', state.prefs); notify(); }
 
-const reanalyse = () => { state.analysis = analyse(state.project, state.project.mission?.origin === 'auto' || !state.project.mission ? state.genIssues : []); };
-let timer = 0, lastTag = '', lastTime = 0;
+/** After this time the interface shows the progress and offers to stop. */
+export const SLOW_MS = 700;
+let lastTag = '', lastTime = 0, timer = 0;
 const needsGeneration = (p: Project) => p.settings.type !== 'manual' && (!p.mission || p.mission.origin === 'auto') && (!p.mission || p.mission.settingsKey !== settingsKey(p));
-function runGeneration() {
-  timer = 0; const r = generate(state.project); state.genIssues = r.issues; state.busy = false;
-  state.project = { ...state.project, mission: r.mission }; state.wps = new Set(); if (state.selection.kind === 'waypoints') state.selection = { kind: 'none' };
-  reanalyse(); notify();
+/** Up to these sizes the page itself can redraw the changed route at once. Beyond them the earlier result stays until the worker answers. */
+const HERE = { plain: 700, terrain: 120 };
+/** Immediate answer to an edit of an existing route. Coverage and the ways home stay from the earlier result, when they still fit the same map frame. */
+function preview() {
+  const p = state.project, old = state.analysis, n = p.mission?.waypoints.length ?? 0; if (n > (p.terrain.length ? HERE.terrain : HERE.plain)) { if (!old) state.analysis = analyse({ ...p, mission: null }, [], 0, true); return; }
+  const a = analyse(p, !p.mission || p.mission.origin === 'auto' ? state.genIssues : [], 0, true), same = old && old.frame.origin.lat === a.frame.origin.lat && old.frame.origin.lon === a.frame.origin.lon && a.mission;
+  state.analysis = same ? { ...a, coverage: old.coverage } : a;
 }
+function calculateNow() {
+  timer = 0; const make = needsGeneration(state.project), stop = () => { state.busy = false; state.stage = null; };
+  window.setTimeout(() => { if (state.busy) notify(); }, SLOW_MS); calculate(state.project, make, state.genIssues, {
+    stage: s => { state.stage = s; notify(); },
+    failed: m => { stop(); state.failure = m; notify(); },
+    step: s => {
+      if (make) { state.genIssues = s.issues; if (state.project.mission?.settingsKey !== s.mission?.settingsKey || !state.project.mission) { state.project = { ...state.project, mission: s.mission }; state.wps = new Set(); if (state.selection.kind === 'waypoints') state.selection = { kind: 'none' }; } }
+      state.analysis = s.analysis; if (s.done) { stop(); state.fresh = true; } notify();
+    },
+  });
+}
+/** Stops a long calculation. The project keeps its settings; the shown numbers are marked as out of date until it is started again. */
+export function stopCalculation() { clearTimeout(timer); timer = 0; halt(); state.busy = false; state.stage = null; state.stopped = true; notify(); }
 /** The only way to change the project. `tag` merges quick repeated changes, into one undo step. A drag has its own tag and is always one step. */
 export function update(fn: (p: Project) => Project, tag = '') {
   const before = state.project, after = fn(before); if (after === before) return;
@@ -49,9 +70,9 @@ export function update(fn: (p: Project) => Project, tag = '') {
   lastTag = tag; lastTime = now; state.redo = []; state.project = { ...after, modifiedAt: new Date().toISOString() }; state.dirty = true; settle(); saveDraft();
 }
 export function settle() {
-  clearTimeout(timer); timer = 0; state.busy = false;
-  if (needsGeneration(state.project)) { state.busy = true; timer = window.setTimeout(runGeneration, 60); if (!state.analysis) reanalyse(); } else reanalyse();
-  notify();
+  clearTimeout(timer); state.stopped = false; state.failure = ''; state.fresh = false; state.stage = null; if (!state.busy) state.since = performance.now(); state.busy = true;
+  if (!needsGeneration(state.project) || !state.analysis) preview();
+  timer = window.setTimeout(calculateNow, 60); notify();
 }
 export const patchSettings = (o: Partial<Settings>, tag = '') => update(p => ({ ...p, settings: { ...p.settings, ...o } }), tag);
 export const setMission = (fn: (m: Mission) => Mission, tag = '') => update(p => p.mission ? { ...p, mission: fn(p.mission) } : p, tag);
@@ -63,7 +84,7 @@ function prune() {
   const p = state.project, ids = new Set(p.mission?.waypoints.map(w => w.id)); state.wps = new Set([...state.wps].filter(x => ids.has(x))); const s = state.selection;
   if (s.kind === 'area' && !p.areas.some(a => a.id === s.id) || s.kind === 'poi' && !p.pois.some(a => a.id === s.id) || s.kind === 'takeoff' && !p.takeoff || s.kind === 'waypoints' && !state.wps.size) state.selection = { kind: 'none' };
 }
-export function load(p: Project) { state.project = p; state.undo = []; state.redo = []; state.dirty = false; state.genIssues = []; state.importIssues = []; state.selection = { kind: 'none' }; state.wps = new Set(); state.draft = []; state.tool = 'select'; lastTag = ''; clearDraft(); settle(); }
+export function load(p: Project) { state.project = p; state.analysis = null as unknown as Analysis; halt(); state.undo = []; state.redo = []; state.dirty = false; state.genIssues = []; state.importIssues = []; state.selection = { kind: 'none' }; state.wps = new Set(); state.draft = []; state.tool = 'select'; lastTag = ''; clearDraft(); settle(); }
 export function select(s: Selection) { state.selection = s; if (s.kind !== 'waypoints') state.wps = new Set(); if (s.kind === 'waypoints') state.tab = 'waypoints'; else if (s.kind !== 'none') state.tab = 'objects'; notify(); }
 export function selectWaypoint(i: number, ctrl: boolean, shift: boolean) {
   const w = state.project.mission!.waypoints, id = w[i]!.id;

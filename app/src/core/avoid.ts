@@ -39,6 +39,9 @@ export function blocked(a: XY, b: XY, bs: Barrier[]): Barrier | null {
   for (const o of bs) {
     const [x0, y0, x1, y1] = o.box;
     if (Math.max(a[0], b[0]) < x0 || Math.min(a[0], b[0]) > x1 || Math.max(a[1], b[1]) < y0 || Math.min(a[1], b[1]) > y1) continue;
+    // The straight line misses the box when all four corners lie on one side of it. This is cheap and rules out most areas.
+    const dx = b[0] - a[0], dy = b[1] - a[1], c1 = dx * (y0 - a[1]) - dy * (x0 - a[0]), c2 = dx * (y0 - a[1]) - dy * (x1 - a[0]), c3 = dx * (y1 - a[1]) - dy * (x0 - a[0]), c4 = dx * (y1 - a[1]) - dy * (x1 - a[0]);
+    if (c1 > 0 && c2 > 0 && c3 > 0 && c4 > 0 || c1 < 0 && c2 < 0 && c3 < 0 && c4 < 0) continue;
     if (segmentHits(a, b, o.zone)) return o;
   }
   return null;
@@ -59,21 +62,32 @@ export function envelopeBlocked(e: [XY, XY, XY], bs: Barrier[]): Barrier | null 
   const xs = e.map(q => q[0]), ys = e.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   return bs.find(o => x1 >= o.box[0] && x0 <= o.box[2] && y1 >= o.box[1] && y0 <= o.box[3] && triangleHits(...e, o.zone)) ?? null;
 }
+/** Corner points around one set of barriers, with the sight lines between them. A sight line is tested once, when it is first needed. */
+type Graph = { zones: Poly[]; nodes: XY[]; free: Int8Array };
+const graphs: Graph[] = [];
+function graphOf(bs: Barrier[]): Graph {
+  const k = graphs.findIndex(g => g.zones.length === bs.length && g.zones.every((z, i) => z === bs[i]!.zone)); if (k >= 0) return graphs[k]!;
+  const nodes = bs.flatMap(o => o.nodes).filter(n => !bs.some(o => inPoly(n, o.zone))), g = { zones: bs.map(o => o.zone), nodes, free: new Int8Array(nodes.length ** 2) }; graphs.push(g); if (graphs.length > 12) graphs.shift(); return g;
+}
 /** Shortest way from a to b around all barriers. Returns the points between them, or null when no way exists. */
 export function detour(a: XY, b: XY, bs: Barrier[]): XY[] | null {
   if (!blocked(a, b, bs)) return [];
   if (bs.some(o => inPoly(a, o.zone) || inPoly(b, o.zone))) return null;
-  const nodes: XY[] = [a, b, ...bs.flatMap(o => o.nodes).filter(n => !bs.some(o => inPoly(n, o.zone)))];
-  const n = nodes.length, g = new Array(n).fill(Infinity), from = new Array(n).fill(-1), done = new Array(n).fill(false); g[0] = 0;
+  const G = graphOf(bs), N = G.nodes.length, nodes: XY[] = [a, b, ...G.nodes], n = nodes.length, rest = nodes.map(q => dist(q, b));
+  const g = new Array<number>(n).fill(Infinity), from = new Array<number>(n).fill(-1), done = new Array<boolean>(n).fill(false); g[0] = 0;
+  const open = (u: number, i: number) => {
+    if (u < 2 || i < 2) return !blocked(nodes[u]!, nodes[i]!, bs);
+    const k = (u - 2) * N + i - 2; if (!G.free[k]) G.free[k] = G.free[(i - 2) * N + u - 2] = blocked(nodes[u]!, nodes[i]!, bs) ? 2 : 1; return G.free[k] === 1;
+  };
   for (;;) {
     let u = -1, best = Infinity;
-    for (let i = 0; i < n; i++) if (!done[i] && g[i] + dist(nodes[i]!, b) < best) { best = g[i] + dist(nodes[i]!, b); u = i; }
+    for (let i = 0; i < n; i++) if (!done[i] && g[i]! + rest[i]! < best) { best = g[i]! + rest[i]!; u = i; }
     if (u < 0) return null;
     if (u === 1) break;
     done[u] = true;
-    for (let i = 1; i < n; i++) if (!done[i]) { const c = g[u] + dist(nodes[u]!, nodes[i]!); if (c < g[i] && !blocked(nodes[u]!, nodes[i]!, bs)) { g[i] = c; from[i] = u; } }
+    for (let i = 1; i < n; i++) if (!done[i]) { const c = g[u]! + dist(nodes[u]!, nodes[i]!); if (c < g[i]! && c + rest[i]! < g[1]! && open(u, i)) { g[i] = c; from[i] = u; } }
   }
   const path: XY[] = [];
-  for (let i = from[1]; i > 0; i = from[i]) path.unshift(nodes[i]!);
+  for (let i = from[1]!; i > 0; i = from[i]!) path.unshift(nodes[i]!);
   return path;
 }

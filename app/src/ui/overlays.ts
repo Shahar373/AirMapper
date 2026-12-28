@@ -1,4 +1,5 @@
 // Static analysis layers: classes, colours, legends and numeric summaries. Drawing is in map.ts and view3d.ts.
+import { projectFrame } from '../core/planner.ts';
 import type { Analysis } from '../core/analysis.ts';
 import type { Cell } from '../core/coverage.ts';
 import { checkHeights } from '../core/elevation.ts';
@@ -30,15 +31,15 @@ export const LAYER_IDS = [...CELL_LAYERS.map(l => l.id), 'facade', 'clearance', 
 /** Lowest clearance of every flown leg: above the surface model where there is one, otherwise above the ground, and beside nothing else. */
 export function legClearance(a: Analysis): (number | null)[] { return a.legs.map(l => { let m: number | null = null; for (const s of l.samples) { const z = s.surfaceM ?? (s.ground.known ? s.ground.zM : null); if (z === null) return null; m = Math.min(m ?? Infinity, s.altM - z); } return m; }); }
 
-export const sunNow = () => { const f = state.analysis.frame, t0 = fromLocal(state.sun.date, state.sun.minutes); return sunPosition(t0, f.origin); };
+export const sunNow = () => { const f = projectFrame(state.project), t0 = fromLocal(state.sun.date, state.sun.minutes); return sunPosition(t0, f.origin); };
 let shadowKey = '', shadowPolys: Poly[] = [];
 /** Shadows of the entered buildings and obstacles at the chosen time, on level ground at the foot of each one. */
 export function shadows(minutes = state.sun.minutes): Poly[] {
-  const f = state.analysis.frame, sun = sunPosition(fromLocal(state.sun.date, minutes), f.origin), key = `${state.project.modifiedAt}${state.project.areas.length}${state.project.name}${state.sun.date}${minutes}${f.origin.lat}`; if (key === shadowKey) return shadowPolys;
+  const f = projectFrame(state.project), sun = sunPosition(fromLocal(state.sun.date, minutes), f.origin), key = `${state.project.modifiedAt}${state.project.areas.length}${state.project.name}${state.sun.date}${minutes}${f.origin.lat}`; if (key === shadowKey) return shadowPolys;
   const list = union(prisms(state.project, f).solids.flatMap(o => shadowOf(o, sun))); shadowKey = key; shadowPolys = list; return list;
 }
 /** Share of the regions that the entered objects shade, footprints of buildings included. */
-export function shadedShare(minutes: number): number | null { const f = state.analysis.frame, r = state.project.areas.filter(a => a.kind === 'region').map(a => toPoly(f, a)), total = r.reduce((s, q) => s + polyArea(q), 0); if (!total) return null; const s = shadows(minutes); return r.reduce((k, q) => k + s.reduce((m, x) => m + intersection(q, x).reduce((z, y) => z + polyArea(y), 0), 0), 0) / total; }
+export function shadedShare(minutes: number): number | null { const f = projectFrame(state.project), r = state.project.areas.filter(a => a.kind === 'region').map(a => toPoly(f, a)), total = r.reduce((s, q) => s + polyArea(q), 0); if (!total) return null; const s = shadows(minutes); return r.reduce((k, q) => k + s.reduce((m, x) => m + intersection(q, x).reduce((z, y) => z + polyArea(y), 0), 0), 0) / total; }
 
 export type Info = { classes: Klass[]; unit: string; facts: [string, string][]; note: string; noteWarn?: boolean };
 /** Legend, numbers and the limits of every layer. null: there is nothing to show. */
