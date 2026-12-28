@@ -618,6 +618,21 @@ const D: Record<string, Pair> = {
   'chk-min-speed': ['מהירות אפשרית', 'Possible speed'],
   'chk-max': ['עד', 'max'],
   'chk-min': ['לפחות', 'min'],
+  // Phase 4: export audit
+  'i-lt-no-capture-legs': ['{count} קטעים בין הצילומים נטוסים בלי תמונות (סיבובים, מעברים ואזורי No Capture). בקובץ הם כתובים כמרווח ‎-1.', '{count} legs between the capture legs are flown without photos (turns, transits and No Capture areas). The file marks them with interval -1.'],
+  'unk-title': ['מה עדיין לא אושר בטיסה', 'Not yet confirmed in flight'],
+  'unk-intro': ['התכנון הזה נשען על ההתנהגויות הבאות. הן לא אומתו על Mavic Air 2 עם Litchi, ולכן יש לבדוק אותן בניסוי הרשום ליד כל שורה.', 'This plan relies on the behaviours below. They are not verified on a Mavic Air 2 with Litchi. Check each one with the field test next to it.'],
+  'unk-import': ['Litchi Hub קורא את כל העמודות והאפליקציה מקבלת אותן בלי שינוי.', 'Litchi Hub reads every column and the app receives them unchanged.'],
+  'unk-interval-off': ['מרווח ‎-1 משאיר את הקטע בלי תמונות. ייתכן ש-Litchi ישתמש במרווח הכללי של המשימה, ולכן הוא חייב להיות 0.', 'Interval -1 means no photos on that leg. Litchi may use the mission-wide interval instead, so that must be 0.'],
+  'unk-interval-restart': ['ספירת המרווח מתחילה מחדש בכל נקודת ציון.', 'The interval starts again at every waypoint.'],
+  'unk-first-photo': ['התמונה הראשונה מצולמת ביציאה מנקודת הציון.', 'The first photo is taken when the aircraft leaves the waypoint.'],
+  'unk-latency': ['ההשהיה בין הפקודה לחשיפה דומה לערך שבהגדרות.', 'The delay between the command and the exposure is close to the value in the settings.'],
+  'unk-interpolation': ['הגימבל עובר בין הזוויות בצורה אחידה ומגיע אליהן בזמן.', 'The gimbal moves evenly between the angles and reaches them in time.'],
+  'unk-short-legs': ['קטעים קצרים בין נקודות ציון צפופות נטוסים במהירות אחידה.', 'Short legs between dense waypoints are flown at an even speed.'],
+  'unk-corner-path': ['הרחפן חותך פינות בתוך התחום שהתוכנה חישבה.', 'The aircraft cuts corners inside the area that AirMapper calculated.'],
+  'unk-stop-action': ['הצילום מתבצע אחרי שהגימבל התייצב בזווית החדשה.', 'The photo is taken after the gimbal has settled at the new angle.'],
+  'unk-multi-action': ['כל התמונות באותה נקודה מצולמות, לפי הסדר.', 'All photos at one waypoint are taken, in order.'],
+  'unk-48': ['מצב 48MP נשאר פעיל לאורך המשימה.', '48MP mode stays active during the mission.'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

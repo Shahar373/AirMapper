@@ -1,4 +1,4 @@
-import type { Area, HeightValue, LL, Project } from './types.ts';
+import type { Area, HeightValue, LL, Project, TerrainLayer } from './types.ts';
 import { sample, terrainReference } from './terrain.ts';
 import { inRing } from './geo.ts';
 
@@ -34,12 +34,19 @@ export function regionGround(p: Project, a: Area): AreaGround {
 }
 function areaGround(p: Project, a: Area): AreaGround {
   let missing = 1;
-  for (const l of [...p.terrain].sort((x, y) => (x.role === 'ground' ? 0 : 1) - (y.role === 'ground' ? 0 : 1))) {
-    const ref = terrainReference(p, l); if (ref.zM === null) continue;
-    const zs: number[] = []; let n = 0; const add = (q: LL) => { n++; const z = sample(l, q); if (z !== null) zs.push(z - ref.zM!); };
-    a.ring.forEach(add); const la = a.ring.map(q => q.lat), lo = a.ring.map(q => q.lon), y0 = Math.min(...la), y1 = Math.max(...la), x0 = Math.min(...lo), x1 = Math.max(...lo), ring = a.ring.map(q => [q.lon, q.lat] as [number, number]), K = 24;
-    for (let i = 0; i <= K; i++) for (let j = 0; j <= K; j++) { const lat = y0 + (y1 - y0) * i / K, lon = x0 + (x1 - x0) * j / K; if (inRing([lon, lat], ring)) add({ lat, lon }); }
-    if (zs.length) { const mn = Math.min(...zs); return { offsetM: mn, minM: mn, maxM: Math.max(...zs), assumed: false, uncertaintyM: l.uncertaintyM, source: 'terrain', missing: 1 - zs.length / n }; }
+  // Every point takes the first layer that knows it, the same rule as Elevation.ground. Two layers may each cover a part of the area.
+  const layers = [...p.terrain].sort((x, y) => (x.role === 'ground' ? 0 : 1) - (y.role === 'ground' ? 0 : 1)).map(l => ({ l, zM: terrainReference(p, l).zM })).filter((x): x is { l: TerrainLayer; zM: number } => x.zM !== null);
+  if (layers.length) {
+    let mn = Infinity, mx = -Infinity, n = 0, hit = 0; const used = new Set<TerrainLayer>(), add = (q: LL, count: boolean) => { if (count) n++; for (const { l, zM } of layers) { const z = sample(l, q); if (z === null) continue; if (count) hit++; used.add(l); mn = Math.min(mn, z - zM); mx = Math.max(mx, z - zM); return; } };
+    const la = a.ring.map(q => q.lat), lo = a.ring.map(q => q.lon), y0 = Math.min(...la), y1 = Math.max(...la), x0 = Math.min(...lo), x1 = Math.max(...lo), ring = a.ring.map(q => [q.lon, q.lat] as [number, number]), K = 24;
+    a.ring.forEach(q => add(q, true)); for (let i = 0; i <= K; i++) for (let j = 0; j <= K; j++) { const lat = y0 + (y1 - y0) * i / K, lon = x0 + (x1 - x0) * j / K; if (inRing([lon, lat], ring)) add({ lat, lon }, true); }
+    // Highest and lowest places of a bilinear surface are grid nodes, so those are read directly, and points along the border.
+    for (const { l } of layers) {
+      const i0 = Math.max(0, Math.ceil((x0 - l.lon0) / l.dLon)), i1 = Math.min(l.width - 1, Math.floor((x1 - l.lon0) / l.dLon)), j0 = Math.max(0, Math.ceil((y0 - l.lat0) / l.dLat)), j1 = Math.min(l.height - 1, Math.floor((y1 - l.lat0) / l.dLat)), skip = Math.max(1, Math.ceil(Math.sqrt(Math.max(0, i1 - i0 + 1) * Math.max(0, j1 - j0 + 1) / 40000)));
+      for (let j = j0; j <= j1; j += skip) for (let i = i0; i <= i1; i += skip) { const q = { lat: l.lat0 + j * l.dLat, lon: l.lon0 + i * l.dLon }; if (inRing([q.lon, q.lat], ring)) add(q, false); }
+      a.ring.forEach((q, i) => { const z = a.ring[(i + 1) % a.ring.length]!, m = Math.min(200, Math.ceil(Math.max(Math.abs(z.lat - q.lat) / l.dLat, Math.abs(z.lon - q.lon) / l.dLon))); for (let k = 1; k < m; k++) add({ lat: q.lat + (z.lat - q.lat) * k / m, lon: q.lon + (z.lon - q.lon) * k / m }, false); });
+    }
+    if (used.size) { const u = [...used].map(l => l.uncertaintyM); return { offsetM: mn, minM: mn, maxM: mx, assumed: false, uncertaintyM: u.includes(null) ? null : Math.max(...u as number[]), source: 'terrain', missing: 1 - hit / n }; }
   }
   const r = groundDifference(a.ground, p.takeoff?.ground ?? null); if (!p.terrain.length) missing = 0;
   return r.ok ? { offsetM: r.valueM, minM: r.valueM, maxM: r.valueM, assumed: false, uncertaintyM: r.uncertaintyM, source: 'manual', missing } : { offsetM: 0, minM: 0, maxM: 0, assumed: true, uncertaintyM: null, source: 'assumed', problem: r.reason, missing };

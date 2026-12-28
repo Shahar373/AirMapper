@@ -250,6 +250,15 @@ export type GenerateOptions = { bearing?: number; /** Quick version for comparin
 
 /** Distance by which a photo leg stops before the next photo when a waypoint splits a line: the interval restarts there without a double photo. */
 const SPLIT_M = 0.2;
+const up2 = (x: number) => Math.ceil(x * 100 - 1e-6) / 100;
+/**
+ * Speed and time interval, both with the two decimals of the file, for a leg of length L that must give exactly n photos no further apart
+ * than `spacing`. With `restart` the next capture leg begins at its end, so the last gap must respect the interval as well.
+ */
+export function timedLeg(L: number, n: number, spacing: number, vMax: number, minS: number, restart = true): { speed: number; valueS: number } | null {
+  for (let c = Math.round(vMax * 100); c >= Math.max(10, vMax * 40); c--) { const speed = c / 100; for (const valueS of [Math.floor(spacing / speed * 100 + 1e-6) / 100, up2(L / n / speed + 1e-4)]) { const step = speed * valueS; if (valueS >= minS - 1e-9 && step <= spacing + 1e-6 && (n - 1) * step <= L + 1e-6 && n * step > L + 0.003 && (!restart || (L - (n - 1) * step) / speed >= minS - 0.015)) return { speed, valueS }; } }
+  return null;
+}
 /** Part of a photo spacing that a capture leg may continue behind its last photo without risking another one. */
 const THROUGH = 0.8;
 export type JobList = { passes: PreparedPass[][]; rank: number[]; issues: Issue[]; failed: boolean };
@@ -364,8 +373,8 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
         for (let j = 0; j <= lastJ; j++) {
           const from = ts[j]!, to = j === lastJ ? tEnd : ts[j + 1]!, za = note(ks[j]!.z), zb = ks[j + 1]!.z;
           // The capture restarts a little before the next photo place, so the last gap of a split leg is shorter. The leg is flown slower instead of too close in time.
-          const m = j < lastJ ? ks[j + 1]!.m - ks[j]!.m : 0, timed = ps.trigger === 'time', v = m && ps.speed === null ? Math.max(0.1, Math.min(l.geo.speed, Math.floor((timed ? (to - from) / m : r.d - SPLIT_M) / ps.intervalS * 100) / 100)) : l.geo.speed, every = timed && m && v < l.geo.speed ? Math.ceil(((to - from) / m / v + 1e-4) * 1000) / 1000 : ps.intervalS, step = timed && m && v < l.geo.speed ? v * every : r.d;
-          push(at(r.start, from), { ...common, speed: v, heightM: za, role: 'capture', cornerM: 0.2, trigger: timed ? { kind: 'time', valueS: single ? Math.ceil(legLen / l.geo.speed) + ps.intervalS : every } : { kind: 'distance', valueM: single ? legLen + 1 : r.d } });
+const m = j < lastJ ? ks[j + 1]!.m - ks[j]!.m : 0, timed = ps.trigger === 'time', auto = m > 0 && ps.speed === null, fit = auto && timed ? timedLeg(to - from, m, r.d, l.geo.speed, ps.intervalS) : null, v = !auto ? l.geo.speed : fit ? fit.speed : Math.max(0.1, Math.min(l.geo.speed, Math.floor((r.d - SPLIT_M) / ps.intervalS * 100) / 100)), every = fit?.valueS ?? ps.intervalS, step = fit ? v * every : r.d;
+          push(at(r.start, from), { ...common, speed: v, heightM: za, role: 'capture', cornerM: 0.2, trigger: timed ? { kind: 'time', valueS: single ? Math.ceil(legLen / l.geo.speed) + ps.intervalS : every } : { kind: 'distance', valueM: single ? Math.ceil(legLen + 1) : up2(r.d) } });
           const until = j === lastJ ? r.n : ks[j + 1]!.m - 1; for (let i = ks[j]!.m; i <= until; i++) { const t = from + (i - ks[j]!.m) * step; shot(at(r.start, t), za + (zb - za) * (to > from ? Math.min(1, (t - from) / (to - from + (j === lastJ ? over : 0))) : 0), l.hdg, l.pitch, pid); }
         }
         // The capture leg may run on to the turn when no further photo falls on it; then the waypoint behind the last photo is not needed.
@@ -467,7 +476,7 @@ function limitTransitions(wps: Waypoint[], pos: XY[], passes: Map<string, Prepar
 }
 /** Slows legs whose climb or descent would exceed the planning rates (3 m/s up, 2 m/s down; published limits are 4 and 3). */
 function limitClimb(wps: Waypoint[], pos: XY[]): number[] {
-  const out: number[] = []; for (let i = 0; i < wps.length - 1; i++) { const w = wps[i]!, dz = wps[i + 1]!.heightM - w.heightM, L = dist(pos[i]!, pos[i + 1]!); if (Math.abs(dz) < 0.05 || L < 0.05) continue; const v = (dz > 0 ? RATES.climb : RATES.descend) * L / Math.abs(dz); if (v >= w.speed) continue; if (w.trigger.kind === 'time') w.trigger = { kind: 'time', valueS: w.trigger.valueS * w.speed / v }; w.speed = Math.max(0.1, Math.floor(v * 100) / 100); out.push(i); } return out;
+  const out: number[] = []; for (let i = 0; i < wps.length - 1; i++) { const w = wps[i]!, dz = wps[i + 1]!.heightM - w.heightM, L = dist(pos[i]!, pos[i + 1]!); if (Math.abs(dz) < 0.05 || L < 0.05) continue; const v = (dz > 0 ? RATES.climb : RATES.descend) * L / Math.abs(dz); if (v >= w.speed) continue; const slow = Math.max(0.1, Math.floor(v * 100) / 100); if (w.trigger.kind === 'time') { const step = w.trigger.valueS * w.speed, x = timedLeg(L, Math.floor((L + 1e-3) / step) + 1, step + 0.005, slow, w.trigger.valueS, false); w.trigger = { kind: 'time', valueS: x?.valueS ?? Math.ceil(step / slow * 100) / 100 }; w.speed = x?.speed ?? slow; } else w.speed = slow; out.push(i); } return out;
 }
 /**
  * Limits every corner to less than half of the shorter neighbouring leg, then shrinks it until its whole swept area is clear.
