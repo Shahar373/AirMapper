@@ -1,0 +1,76 @@
+import type { Area, BatterySettings, HeightValue, LL, Mission, Project, Settings, Waypoint } from '../core/types.ts';
+import { APP_VERSION, defaultBattery, defaultSettings, newProject, unknownHeight } from '../core/defaults.ts';
+
+export class ProjectError extends Error { code: string; params: Record<string, string | number>; constructor(code: string, params: Record<string, string | number> = {}) { super(code); this.code = code; this.params = params; } }
+export const SCHEMA_VERSION = 1;
+
+export function serialize(p: Project, assumptions: string[] = []): string {
+  return JSON.stringify({ ...p, appVersion: APP_VERSION, schemaVersion: SCHEMA_VERSION, assumptions }, null, 1) + '\n';
+}
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
+const fail = (path: string): never => { throw new ProjectError('project-invalid', { path }); };
+const num = (x: unknown, path: string, lo = -Infinity, hi = Infinity): number => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : fail(path);
+const nul = <T>(x: unknown, g: (x: unknown) => T): T | null => x === null || x === undefined ? null : g(x);
+const str = (x: unknown, path: string, max = 2000): string => typeof x === 'string' ? x.slice(0, max) : fail(path);
+const one = <T extends string>(x: unknown, set: readonly T[], path: string): T => set.includes(x as T) ? x as T : fail(path);
+const list = (x: unknown, path: string, max: number): unknown[] => Array.isArray(x) && x.length <= max ? x : fail(path);
+const obj = (x: unknown, path: string): Obj => isObj(x) ? x : fail(path);
+const ll = (x: unknown, path: string): LL => { const o = obj(x, path); return { lat: num(o.lat, path + '.lat', -90, 90), lon: num(o.lon, path + '.lon', -180, 180) }; };
+const ring = (x: unknown, path: string): LL[] => { const r = list(x, path, 20000); return r.length >= 3 ? r.map((q, i) => ll(q, `${path}[${i}]`)) : fail(path); };
+const REFS = ['agl', 'takeoff', 'orthometric', 'ellipsoidal'] as const;
+const height = (x: unknown, path: string): HeightValue => { if (x === undefined) return unknownHeight(); const o = obj(x, path); return { valueM: nul(o.valueM, v => num(v, path, -1000, 10000)), reference: one(o.reference, REFS, path + '.reference'), datum: nul(o.datum, v => str(v, path)), source: str(o.source ?? 'unknown', path), uncertaintyM: nul(o.uncertaintyM, v => num(v, path, 0, 1000)) }; };
+
+const SET_RULES: { [K in keyof Settings]: (x: unknown, p: string) => Settings[K] } = {
+  type: (x, p) => one(x, ['nadir', 'double', 'oblique', 'sparse', 'manual'], p), camera: (x, p) => one(x, ['12MP', '48MP'], p), preset: (x, p) => one(x, ['fast', 'standard', 'detail', 'custom'], p), planBy: (x, p) => one(x, ['height', 'gsd'], p),
+  heightM: (x, p) => num(x, p, 1, 500), gsdCm: (x, p) => num(x, p, 0.05, 50), maxHeightM: (x, p) => num(x, p, 5, 500), maxGsdCm: (x, p) => nul(x, v => num(v, p, 0.05, 50)), frontOverlap: (x, p) => num(x, p, 0, 0.95), sideOverlap: (x, p) => num(x, p, 0, 0.95),
+  obliquePitch: (x, p) => num(x, p, -90, -30), doublePitch: (x, p) => num(x, p, -90, -30), sparsePitch: (x, p) => num(x, p, -90, -30), sparseLineSpacingM: (x, p) => num(x, p, 2, 1000), sparseFrontOverlap: (x, p) => num(x, p, 0, 0.95),
+  execution: (x, p) => one(x, ['continuous', 'stop'], p), trigger: (x, p) => one(x, ['distance', 'time'], p), intervalS: (x, p) => num(x, p, 0.5, 60), speed: (x, p) => nul(x, v => num(v, p, 0.1, 15)), shutterInv: (x, p) => num(x, p, 10, 8000), maxBlurPx: (x, p) => num(x, p, 0.1, 5),
+  bearing: (x, p) => nul(x, v => num(v, p, -360, 360)), entry: (x, p) => x === 'auto' ? 'auto' : num(x, p, 0, 3) as 0 | 1 | 2 | 3, oneWay: (x, p) => typeof x === 'boolean' ? x : fail(p), marginM: (x, p) => num(x, p, 0, 500), turnM: (x, p) => num(x, p, 0, 100), heading: (x, p) => one(x, ['course', 'fixed'], p), headingDeg: (x, p) => num(x, p, -360, 360),
+  transitSpeed: (x, p) => num(x, p, 0.5, 15), settleS: (x, p) => num(x, p, 0, 30), cameraDelayS: (x, p) => num(x, p, 0, 30), noFlyMarginM: (x, p) => num(x, p, 0, 500), obstacleMarginM: (x, p) => num(x, p, 0, 200), optimizeFor: (x, p) => one(x, ['energy', 'time', 'distance'], p),
+};
+const BAT_RULES: { [K in keyof BatterySettings]: (x: unknown, p: string) => BatterySettings[K] } = {
+  capacityWh: (x, p) => num(x, p, 1, 200), healthPct: (x, p) => num(x, p, 10, 110), startPct: (x, p) => num(x, p, 1, 100), reservePct: (x, p) => num(x, p, 0, 90), factor: (x, p) => num(x, p, 0.2, 5), conservativeFactor: (x, p) => num(x, p, 1, 5),
+  calibrated: (x, p) => nul(x, v => { const o = obj(v, p); return { date: str(o.date, p), note: str(o.note ?? '', p) }; }), windSpeed: (x, p) => num(x, p, 0, 40), windFromDeg: (x, p) => num(x, p, -360, 360), takeoffLandingS: (x, p) => num(x, p, 0, 600),
+};
+/** Checks one settings value typed by the user. Returns undefined when it is out of range. */
+export function checkSetting<K extends keyof Settings>(k: K, v: unknown): Settings[K] | undefined { try { return SET_RULES[k](v, k); } catch { return undefined; } }
+export function checkBattery<K extends keyof BatterySettings>(k: K, v: unknown): BatterySettings[K] | undefined { try { return BAT_RULES[k](v, k); } catch { return undefined; } }
+function group<T extends object>(x: unknown, rules: { [K in keyof T]: (x: unknown, p: string) => T[K] }, dflt: T, path: string): T {
+  const o = obj(x ?? {}, path), out = { ...dflt };
+  for (const k of Object.keys(rules) as (keyof T & string)[]) if (o[k] !== undefined) out[k] = rules[k](o[k], `${path}.${k}`);
+  return out;
+}
+function area(x: unknown, i: number): Area {
+  const p = `areas[${i}]`, o = obj(x, p), kind = one(o.kind, ['region', 'nocapture', 'nofly', 'obstacle'], p + '.kind'), a: Area = { id: str(o.id, p, 60), kind, name: str(o.name, p, 200), ring: ring(o.ring, p + '.ring'), holes: list(o.holes ?? [], p + '.holes', 500).map((h, k) => ring(h, `${p}.holes[${k}]`)), ground: height(o.ground, p + '.ground') };
+  if (o.shape !== undefined) { const s = obj(o.shape, p + '.shape'); a.shape = { type: 'circle', center: ll(s.center, p + '.shape.center'), radiusM: num(s.radiusM, p + '.shape.radiusM', 0.1, 20000) }; }
+  if (kind === 'obstacle') a.obstacleHeight = o.obstacleHeight === undefined ? unknownHeight('agl') : height(o.obstacleHeight, p + '.obstacleHeight');
+  return a;
+}
+function waypoint(x: unknown, i: number): Waypoint {
+  const p = `mission.waypoints[${i}]`, o = obj(x, p), h = obj(o.heading, p + '.heading'), g = obj(o.pitch, p + '.pitch'), t = obj(o.trigger, p + '.trigger'), tk = one(t.kind, ['none', 'distance', 'time'], p + '.trigger.kind'), hm = one(h.mode, ['course', 'fixed', 'poi'], p + '.heading.mode'), pm = one(g.mode, ['fixed', 'poi', 'free'], p + '.pitch.mode');
+  return { id: str(o.id, p, 60), at: ll(o.at, p + '.at'), heightM: num(o.heightM, p + '.heightM', -500, 1000), heightRef: one(o.heightRef, ['takeoff', 'agl'], p + '.heightRef'), speed: num(o.speed, p + '.speed', 0, 50),
+    heading: hm === 'fixed' ? { mode: hm, deg: num(h.deg, p + '.heading', -360, 720) } : { mode: hm }, pitch: pm === 'fixed' ? { mode: pm, deg: num(g.deg, p + '.pitch', -180, 90) } : { mode: pm }, poiId: nul(o.poiId, v => str(v, p, 60)), cornerM: num(o.cornerM, p + '.cornerM', 0, 2000),
+    trigger: tk === 'distance' ? { kind: tk, valueM: num(t.valueM, p + '.trigger', 0, 10000) } : tk === 'time' ? { kind: tk, valueS: num(t.valueS, p + '.trigger', 0, 10000) } : { kind: 'none' },
+    actions: list(o.actions ?? [], p + '.actions', 100).map((a, k) => { const q = obj(a, `${p}.actions[${k}]`); return { type: one(q.type, ['stay', 'photo', 'recordStart', 'recordStop', 'rotate', 'tilt'], `${p}.actions[${k}].type`), value: num(q.value ?? 0, `${p}.actions[${k}].value`, -1000, 1000) }; }),
+    role: one(o.role ?? 'manual', ['runin', 'capture', 'runout', 'transit', 'stop', 'manual'], p + '.role'), passId: nul(o.passId, v => str(v, p, 60)), ...(isObj(o.extra) ? { extra: Object.fromEntries(Object.entries(o.extra).map(([k, v]) => [k.slice(0, 100), String(v).slice(0, 500)])) } : {}) };
+}
+function mission(x: unknown): Mission {
+  const o = obj(x, 'mission'), TYPES = ['nadir', 'double', 'oblique', 'sparse', 'manual'] as const;
+  return { type: one(o.type, TYPES, 'mission.type'), origin: one(o.origin, ['auto', 'edited', 'manual'], 'mission.origin'), path: one(o.path, ['curved', 'straight'], 'mission.path'), waypoints: list(o.waypoints, 'mission.waypoints', 100000).map(waypoint),
+    captures: list(o.captures ?? [], 'mission.captures', 200000).map((c, i) => { const p = `mission.captures[${i}]`, q = obj(c, p); return { id: str(q.id, p, 60), at: ll(q.at, p), heightM: num(q.heightM, p), headingDeg: num(q.headingDeg, p), pitchDeg: num(q.pitchDeg, p, -180, 90), purpose: one(q.purpose, ['nadir', 'oblique', 'manual'], p), passId: nul(q.passId, v => str(v, p, 60)) }; }),
+    passes: list(o.passes ?? [], 'mission.passes', 10000).map((c, i) => { const p = `mission.passes[${i}]`, q = obj(c, p); return { id: str(q.id, p, 60), regionId: str(q.regionId, p, 60), purpose: one(q.purpose, ['nadir', 'oblique', 'manual'], p), bearingDeg: num(q.bearingDeg, p), pitchDeg: num(q.pitchDeg, p), photoSpacingM: num(q.photoSpacingM, p, 0.01), lineSpacingM: num(q.lineSpacingM, p, 0), speed: num(q.speed, p, 0), lines: num(q.lines, p, 0), photos: num(q.photos, p, 0) }; }),
+    lostCaptureM: num(o.lostCaptureM ?? 0, 'mission.lostCaptureM', 0), settingsKey: str(o.settingsKey ?? '', 'mission.settingsKey', 5e6), gridBearingDeg: nul(o.gridBearingDeg, v => num(v, 'mission.gridBearingDeg')) };
+}
+/** Reads and checks a project file. Throws ProjectError with a code and the failing path. */
+export function parseProject(text: string): Project {
+  let raw: unknown; try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new ProjectError('project-json'); }
+  if (!isObj(raw) || raw.format !== 'airmapper-project') throw new ProjectError('project-format');
+  if (typeof raw.schemaVersion !== 'number' || !Number.isInteger(raw.schemaVersion) || raw.schemaVersion < 1) throw new ProjectError('project-version-missing');
+  if (raw.schemaVersion > SCHEMA_VERSION) throw new ProjectError('project-newer', { version: raw.schemaVersion, supported: SCHEMA_VERSION });
+  const d = newProject();
+  return { ...d, name: str(raw.name ?? d.name, 'name', 200), notes: str(raw.notes ?? '', 'notes', 20000), createdAt: str(raw.createdAt ?? d.createdAt, 'createdAt', 40), modifiedAt: str(raw.modifiedAt ?? d.modifiedAt, 'modifiedAt', 40), aircraft: one(raw.aircraft ?? 'mavic-air-2', ['mavic-air-2'], 'aircraft'),
+    takeoff: nul(raw.takeoff, t => { const o = obj(t, 'takeoff'); return { at: ll(o.at, 'takeoff.at'), ground: height(o.ground, 'takeoff.ground') }; }), areas: list(raw.areas ?? [], 'areas', 2000).map(area),
+    pois: list(raw.pois ?? [], 'pois', 2000).map((x, i) => { const p = `pois[${i}]`, o = obj(x, p); return { id: str(o.id, p, 60), name: str(o.name, p, 200), at: ll(o.at, p), heightM: num(o.heightM, p, -1000, 10000), heightRef: one(o.heightRef, ['takeoff', 'agl'], p) }; }),
+    settings: group(raw.settings, SET_RULES, defaultSettings(), 'settings'), battery: group(raw.battery, BAT_RULES, defaultBattery(), 'battery'), mission: nul(raw.mission, mission) };
+}
