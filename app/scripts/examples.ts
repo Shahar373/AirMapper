@@ -1,0 +1,29 @@
+// Example projects. Coordinates are in open sea on purpose: nothing here is a place to fly.
+import { writeFileSync } from 'node:fs';
+import { newArea, newProject } from '../src/core/defaults.ts';
+import { localFrame } from '../src/core/geo.ts';
+import { generate, projectFrame } from '../src/core/planner.ts';
+import { serialize } from '../src/io/project.ts';
+import { compileLitchi } from '../src/litchi/export.ts';
+import type { AreaKind, Project, Settings, XY } from '../src/core/types.ts';
+const f = localFrame({ lat: 32.2, lon: 34.4 });
+const NOTE = 'EXAMPLE ONLY - open sea coordinates, do not fly. דוגמה בלבד: הקואורדינטות בלב ים, אין לטוס.';
+export function example(name: string, settings: Partial<Settings>, areas: [AreaKind, string, XY[], XY[][]?][]): Project {
+  const p = newProject(name); p.notes = NOTE; p.createdAt = p.modifiedAt = '2026-01-01T00:00:00.000Z'; p.settings = { ...p.settings, ...settings }; p.takeoff = { at: f.ll([-15, -15]), ground: { valueM: null, reference: 'orthometric', datum: null, source: 'unknown', uncertaintyM: null } };
+  p.areas = areas.map(([k, n, r, h], i) => ({ ...newArea(k, n, r.map(f.ll), (h ?? []).map(x => x.map(f.ll))), id: `area${i + 1}` }));
+  const g = generate(p); if (!g.mission) throw new Error(name); return { ...p, mission: g.mission };
+}
+const box = (a: number, b: number, c: number, d: number): XY[] => [[a, b], [c, b], [c, d], [a, d]];
+export const EXAMPLES: [string, () => Project][] = [
+  ['example-nadir-grid', () => example('Example – Nadir Grid', { type: 'nadir' }, [['region', 'Field', box(0, 0, 130, 90)]])],
+  ['example-double-grid', () => example('Example – Double Grid', { type: 'double' }, [['region', 'Site', box(0, 0, 90, 80)]])],
+  ['example-fixed-oblique', () => example('Example – Fixed Oblique Grid', { type: 'oblique', obliquePitch: -60 }, [['region', 'Site', box(0, 0, 110, 90)]])],
+  ['example-sparse-oblique', () => example('Example – Nadir Grid with Sparse Cross Oblique Lines', { type: 'sparse' }, [['region', 'Site', box(0, 0, 110, 90)]])],
+  ['example-constraints', () => example('Example – Concave region, hole, No Fly', { type: 'nadir', heightM: 40 }, [['region', 'L-shaped site', [[0, 0], [190, 0], [190, 70], [85, 70], [85, 170], [0, 170]], [box(25, 95, 55, 130)]], ['nofly', 'No Fly', box(120, 90, 160, 125)], ['nocapture', 'No Capture', box(130, 10, 180, 35)]])],
+];
+export async function writeExamples(dir: string) {
+  for (const [file, make] of EXAMPLES) { const p = make(); writeFileSync(`${dir}${file}.airmapper.json`, serialize(p, [NOTE])); if (/nadir|sparse/.test(file)) writeFileSync(`${dir}EXAMPLE-DO-NOT-FLY-${file.slice(8)}.csv`, compileLitchi(p, p.mission!, projectFrame(p)).csv); }
+  const ring = [[0, 0], [120, 10], [100, 95], [10, 80]].map(q => f.ll(q as XY)), c = [...ring, ring[0]!];
+  writeFileSync(dir + 'example-area.geojson', JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'Example area (open sea)' }, geometry: { type: 'Polygon', coordinates: [c.map(q => [+q.lon.toFixed(7), +q.lat.toFixed(7)])] } }] }, null, 1) + '\n');
+  writeFileSync(dir + 'example-area.kml', `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Example area (open sea, do not fly)</name><Placemark><name>Example area</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${c.map(q => `${q.lon.toFixed(7)},${q.lat.toFixed(7)},0`).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Document></kml>\n`);
+}

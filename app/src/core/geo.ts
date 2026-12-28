@@ -96,11 +96,27 @@ export const union = (ps: Poly[]): Poly[] => ps.length ? robust(pc.union as neve
 export const difference = (a: Poly, b: Poly[]): Poly[] => b.length ? robust(pc.difference as never, [a, ...b]) : [a];
 export const intersection = (a: Poly, b: Poly): Poly[] => robust(pc.intersection as never, [a, b]);
 
+const turn = (a: XY, b: XY, c: XY) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+/** True for a simple ring that turns one way only and goes round once. */
+export function isConvex(r: XY[]): boolean {
+  let sign = 0, total = 0; const n = r.length;
+  for (let i = 0; i < n; i++) {
+    const a = r[i]!, b = r[(i + 1) % n]!, c = r[(i + 2) % n]!, s = turn(a, b, c); if (dist(a, b) < 1e-9) return false;
+    if (Math.abs(s) > 1e-9) { if (sign && Math.sign(s) !== sign) return false; sign = Math.sign(s); }
+    total += angleDiff(bearing(a, b), bearing(b, c));
+  }
+  return n >= 3 && Math.abs(total - 360) < 1;
+}
+export function convexHull(pts: XY[]): XY[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (q: XY[]) => { const h: XY[] = []; for (const x of q) { while (h.length > 1 && turn(h[h.length - 2]!, h[h.length - 1]!, x) <= 0) h.pop(); h.push(x); } h.pop(); return h; };
+  return [...half(p), ...half(p.reverse())];
+}
 /** Outward buffer. Corners use a circumscribed 16-gon, so the result is never closer than `m`. Holes are filled. */
 export function buffer(p: Poly, m: number): Poly {
   if (m <= 0) return { ring: p.ring, holes: [] };
   m += 0.01;                                   // covers the snapping of coordinates
   const parts: Poly[] = [{ ring: p.ring, holes: [] }], R = m / Math.cos(Math.PI / 16), n = p.ring.length;
+  if (isConvex(p.ring)) return { ring: convexHull(p.ring.flatMap(a => Array.from({ length: 16 }, (_, k) => [a[0] + R * Math.cos(k * Math.PI / 8), a[1] + R * Math.sin(k * Math.PI / 8)] as XY))), holes: [] };
   for (let i = 0; i < n; i++) {
     const a = p.ring[i]!, b = p.ring[(i + 1) % n]!, L = dist(a, b);
     parts.push({ ring: Array.from({ length: 16 }, (_, k) => [a[0] + R * Math.cos(k * Math.PI / 8), a[1] + R * Math.sin(k * Math.PI / 8)] as XY), holes: [] });
@@ -139,4 +155,11 @@ export function selfIntersects(r: XY[]): boolean {
     if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return true;
   }
   return false;
+}
+/** Area within half a width of a polyline. */
+export function corridor(line: XY[], width: number): Poly {
+  const w = width / 2, parts: Poly[] = [], R = w / Math.cos(Math.PI / 16);
+  line.forEach((a, i) => { const b = line[i + 1]; if (i > 0 && b) parts.push({ ring: Array.from({ length: 16 }, (_, k) => [a[0] + R * Math.cos(k * Math.PI / 8), a[1] + R * Math.sin(k * Math.PI / 8)] as XY), holes: [] }); if (!b) return; const L = dist(a, b); if (L < 1e-6) return; const nx = (b[1] - a[1]) / L * w, ny = -(b[0] - a[0]) / L * w; parts.push({ ring: [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], holes: [] }); });
+  const u = union(parts).sort((x, y) => Math.abs(ringArea(y.ring)) - Math.abs(ringArea(x.ring)));
+  return u[0] ?? { ring: [], holes: [] };
 }

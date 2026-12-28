@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import type { Mission, Project, XY } from '../src/core/types.ts';
-import { angleDiff, bearing, dist, inPoly, insideParts } from '../src/core/geo.ts';
+import { angleDiff, bearing, circleRing, dist, inPoly, insideParts } from '../src/core/geo.ts';
 import { generate, projectFrame } from '../src/core/planner.ts';
 import { toPoly } from '../src/core/avoid.ts';
 import { segmentsOf, predictCaptures } from '../src/core/execution.ts';
@@ -94,3 +94,4 @@ test('interval limits thin out photos in the prediction', () => { const { p, m }
 test('footprint of each planned oblique photo touches the region', () => { const { p, m } = plan(project({ type: 'oblique', bearing: 30 })), f = projectFrame(p); let hit = 0; for (const c of m.captures) { const q = f.xy(c.at), fp = footprint(CAMERAS['12MP'], 50, c.headingDeg, c.pitchDeg)!.map(x => [x[0] + q[0], x[1] + q[1]] as XY); if (fp.some(x => inPoly(x, toPoly(f, p.areas[0]!))) || inPoly([fp.reduce((s, x) => s + x[0], 0) / 4, fp.reduce((s, x) => s + x[1], 0) / 4], { ring: rect(5, 5, 135, 135), holes: [] })) hit++; } assert.ok(hit / m.captures.length > 0.9); });
 test('large mission stays fast and deterministic', () => { const p = project({ type: 'double', heightM: 30 }, [area('region', rect(20, 20, 520, 520))]), t = performance.now(), r = plan(p), ms = performance.now() - t; assert.ok(r.m.captures.length > 2000, String(r.m.captures.length)); assert.ok(ms < 6000, `${ms} ms`); assert.deepEqual(plan(p).m, r.m); console.log(`# ${r.m.captures.length} photos, ${r.m.waypoints.length} waypoints, ${Math.round(ms)} ms`); });
 void O;
+test('a circular obstacle and a No Fly area do not slow planning down', () => { const ob = area('obstacle', rect(0, 0, 1, 1)); ob.ring = circleRing(F, F.ll([190, 140]), 10); const p = project({}, [area('region', rect(50, 90, 240, 300)), area('nofly', rect(100, 200, 140, 240)), ob]), t = performance.now(); plan(p); assert.ok(performance.now() - t < 1500, `${performance.now() - t} ms`); });

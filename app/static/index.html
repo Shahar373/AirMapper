@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirMapper</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/airmapper.css">
+</head>
+<body>
+<header id="toolbar"></header>
+<main>
+  <div id="map" dir="ltr"></div>
+  <nav id="tools" class="panel"></nav>
+  <div id="hint" class="panel" hidden></div>
+  <aside id="inspector" class="panel"></aside>
+  <aside id="mission" class="panel"></aside>
+  <div id="reopen-inspector"></div>
+  <div id="reopen-mission"></div>
+  <div id="toasts" aria-live="polite"></div>
+</main>
+<footer id="status"></footer>
+<div id="dialogs"></div>
+<noscript>AirMapper needs JavaScript. / AirMapper דורש JavaScript.</noscript>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/airmapper.js"></script>
+</body>
+</html>

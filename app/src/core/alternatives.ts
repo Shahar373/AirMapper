@@ -39,7 +39,7 @@ export function alternatives(p: Project): AlternativesResult {
   // Highest index that still fits the conservative energy budget.
   const bearing = qual?.analysis.mission?.gridBearingDeg ?? eco?.analysis.mission?.gridBearingDeg ?? null; let best: Alternative | null = null;
   for (const type of ['double', 'sparse', 'nadir'] as MissionType[]) for (const k of [1, 0.85, 0.7]) for (const extra of [0, 0.05]) for (const pitch of type === 'double' ? [-75, -65] : [0]) {
-    const heightM = Math.floor(top * k * 10) / 10, over = { frontOverlap: Math.max(limits.front, Math.min(0.9, limits.front + extra)), sideOverlap: Math.max(limits.side, Math.min(0.85, limits.side + extra)) };
+    const heightM = Math.floor(top * k * 10) / 10, over = { frontOverlap: Math.round(Math.max(limits.front, Math.min(0.9, limits.front + extra)) * 1e4) / 1e4, sideOverlap: Math.round(Math.max(limits.side, Math.min(0.85, limits.side + extra)) * 1e4) / 1e4 };
     if (heightM < 15 || (extra && over.frontOverlap === limits.front && over.sideOverlap === limits.side)) continue;
     const a = run('max', { type, heightM, bearing, ...over, ...(type === 'double' ? { doublePitch: pitch } : {}) });
     if (a && a.fits && (!best || a.index > best.index + 1e-9)) best = a;
