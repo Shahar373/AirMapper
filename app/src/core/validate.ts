@@ -5,6 +5,7 @@ import { dist, selfIntersects, type Frame } from './geo.ts';
 import { barriers, blocked, cornerEnvelope, envelopeBlocked } from './avoid.ts';
 import { checkHeights, elevation, legHeights, type LegHeights } from './elevation.ts';
 import { terrainReference } from './terrain.ts';
+import type { PassEvaluation } from './smart3d.ts';
 import type { ReturnAnalysis } from './returns.ts';
 import type { Simulation } from './simulate.ts';
 import { obstacleTop, regionGround } from './heights.ts';
@@ -55,13 +56,13 @@ export function areaIssues(p: Project, f: Frame): Issue[] {
       if (g.problem && g.problem !== 'unknown') out.push({ code: 'height-' + g.problem, severity: 'error', params: { name: a.name } });
       if (a.ring.some(q => dist(f.xy(q), f.xy(a.ring[0]!)) > 5000)) out.push({ code: 'region-large', severity: 'warning', params: { name: a.name } });
     }
-    if (a.kind === 'obstacle' && obstacleTop(p, a).topM === null) out.push({ code: 'obstacle-unknown', severity: 'warning', params: { name: a.name } });
+    if ((a.kind === 'obstacle' || a.kind === 'building') && obstacleTop(p, a).topM === null) out.push({ code: 'obstacle-unknown', severity: 'warning', params: { name: a.name } });
   }
   const assumed = p.areas.filter(a => a.kind === 'region' && regionGround(p, a).assumed);
   if (assumed.length) out.push({ code: 'ground-assumed', severity: 'warning', params: { names: assumed.map(a => a.name).join(', ') } });
   return out;
 }
-export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: Predicted; comparison: PlanComparison | null; battery: ReturnType<typeof batteryResult>; coverage: Coverage | null; sim: Simulation; returns: ReturnAnalysis | null; legs: LegHeights[] }): Issue[] {
+export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: Predicted; comparison: PlanComparison | null; battery: ReturnType<typeof batteryResult>; coverage: Coverage | null; sim: Simulation; returns: ReturnAnalysis | null; legs: LegHeights[]; evaluations: PassEvaluation[] }): Issue[] {
   const out: Issue[] = [], add = (code: string, severity: Issue['severity'], params?: Issue['params'], waypoints?: number[]) => out.push({ code, severity, ...(params ? { params } : {}), ...(waypoints ? { waypoints } : {}) });
   const w = m.waypoints, pos = w.map(x => f.xy(x.at));
   if (!p.takeoff) add('no-takeoff', 'warning');
@@ -74,7 +75,7 @@ export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: 
     const bad = new Map<string, number[]>(); let corners = 0;
     for (let i = 1; i < w.length - 1; i++) { if (w[i]!.cornerM <= 0) continue; corners++; const b = envelopeBlocked(cornerEnvelope(pos[i - 1]!, pos[i]!, pos[i + 1]!, w[i]!.cornerM), barriers(p, f, Math.min(w[i - 1]!.heightM, w[i]!.heightM, w[i + 1]!.heightM))); if (b) (bad.get(b.name) ?? bad.set(b.name, []).get(b.name)!).push(i); }
     for (const [name, at] of bad) add('corner-conflict', 'error', { name, count: at.length }, at);
-    if (corners && p.areas.some(a => a.kind === 'nofly' || a.kind === 'obstacle')) add('corner-model', 'info');
+    if (corners && p.areas.some(a => a.kind === 'nofly' || a.kind === 'obstacle' || a.kind === 'building')) add('corner-model', 'info');
   }
   const s = p.settings, h = checkHeights(p, m, f, o.legs), limit = s.maxHeightM, e = elevation(p, f);
   if (h.above.length) add('waypoint-above-limit', 'error', { max: limit, count: h.above.length, agl: r1(h.worstAglM) }, h.above);
@@ -103,6 +104,15 @@ export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: 
   if (o.predicted.tooFast.length) add('missed-photos', 'error', { count: o.predicted.missed }, o.predicted.tooFast);
   if (o.predicted.unknownPitch) add('pitch-free', 'warning', { count: o.predicted.unknownPitch });
   if (o.comparison && (o.comparison.missing || o.comparison.extra)) add('plan-mismatch', 'warning', { missing: o.comparison.missing, extra: o.comparison.extra });
+  for (const x of o.evaluations) {
+    if (x.evidence.state === 'experimental') { if (!out.some(i => i.code === 'evidence-experimental' && i.params!.reason === x.evidence.reason)) add('evidence-experimental', 'warning', { reason: x.evidence.reason, tests: x.evidence.tests.join(', ') }); }
+    if (x.evidence.state === 'unsupported' && x.evidence.reason === 'failed-test') add('evidence-failed', 'error', { tests: x.evidence.tests.join(', ') });
+    if (x.risks.includes('blur') && x.gimbalBlurPx > 0) add('gimbal-blur', 'warning', { blur: r2(x.blurPx + x.gimbalBlurPx), gimbal: r2(x.gimbalBlurPx), max: s.maxBlurPx });
+    if (x.risks.includes('gimbal-rate')) add('gimbal-rate', 'error', { rate: Math.round(x.gimbalRate), max: s.gimbalRate });
+    for (const g of x.angles) if (g.front < 0.6 && x.angles.length > 1) add('angle-overlap', 'warning', { pitch: g.pitch, percent: Math.round(g.front * 100) });
+  }
+  if (o.coverage?.facades && m.origin !== 'manual' && o.coverage.facades.share3 < 0.5) add('facade-thin', 'info', { percent: Math.round(o.coverage.facades.share3 * 100) });
+  if (o.coverage?.unknownSolids.length) add('solids-unknown', 'warning', { names: o.coverage.unknownSolids.join(', ') });
   if (o.coverage && o.coverage.cells.length) { if (o.coverage.share1 < 0.995) add('coverage-gap', 'warning', { percent: r1((1 - o.coverage.share1) * 100) }); else if (o.coverage.share3 < 0.99) add('coverage-thin', 'warning', { percent: r1((1 - o.coverage.share3) * 100) }); }
   if (!o.sim.complete) { if (!o.battery.fits) add('battery-no-survey', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); }
   else if (!o.battery.fitsNominal) add('battery-no', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) }); else if (!o.battery.fits) add('battery-conservative', 'error', { need: r1(o.battery.conservativeWh), have: r1(o.battery.usableWh) });

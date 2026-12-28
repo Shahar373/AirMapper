@@ -31,14 +31,20 @@ export type TerrainLayer = {
   resampleErrorM: number;
   lat0: number; lon0: number; dLat: number; dLon: number; width: number; height: number; scaleM: number; offsetM: number; data: string;
 };
-export type AreaKind = 'region' | 'nocapture' | 'nofly' | 'obstacle';
+export type AreaKind = 'region' | 'nocapture' | 'nofly' | 'obstacle' | 'building';
+/** Centreline that a corridor region was made from. `widths` gives one full width per vertex when the width varies. */
+export type CorridorShape = { line: LL[]; widthM: number; widths: number[] | null };
+/** How a building height is known. Shown everywhere the height is used. */
+export type HeightBasis = 'measured' | 'imported' | 'manual' | 'estimated';
 export type CircleShape = { type: 'circle'; center: LL; radiusM: number };
 export type Area = {
-  id: string; kind: AreaKind; name: string; ring: LL[]; holes: LL[][]; shape?: CircleShape;
+  id: string; kind: AreaKind; name: string; ring: LL[]; holes: LL[][]; shape?: CircleShape; corridor?: CorridorShape;
   /** Region: ground height, for conversion from planning height to take-off relative height. */
   ground: HeightValue;
-  /** Obstacle: height of its top above its local ground. */
-  obstacleHeight?: HeightValue;
+  /** Obstacle or building: height of its top above its local ground. */
+  obstacleHeight?: HeightValue; heightBasis?: HeightBasis;
+  /** Region or building: settings that differ from the project, and its place in the order (lower first). */
+  overrides?: Partial<Settings>; priority?: number;
 };
 export type Poi = { id: string; name: string; at: LL; heightM: number; heightRef: 'takeoff' | 'agl' };
 
@@ -82,10 +88,17 @@ export type FlightSegment = { from: number; to: number; kind: FlightSegmentKind;
 /** N nadir photos for every oblique photo along one line. nadirPerOblique = 0 means a single constant pitch. */
 export type GimbalSchedule = { nadirPerOblique: number; nadirPitch: number; obliquePitch: number; adaptive?: boolean };
 
-export type MissionType = 'nadir' | 'double' | 'oblique' | 'sparse' | 'manual';
+export type GridType = 'nadir' | 'double' | 'oblique' | 'sparse' | 'altline' | 'multiangle' | 'altpitch' | 'triple' | 'asym' | 'selective' | 'adaptive' | 'corridor';
+export type StructureType = 'orbit' | 'levels' | 'perimeter' | 'facade' | 'roof' | 'structure';
+export type MissionType = GridType | StructureType | 'manual';
+export type AltitudeMode = 'region' | 'takeoff' | 'agl' | 'gsd' | 'surface' | 'profile';
+/** legstart: one waypoint per photo, the photo starts the leg while the gimbal already moves. hold: a second waypoint keeps the pitch during the photo. */
+export type PatternMode = 'legstart' | 'hold';
 export type PassInfo = {
   id: string; regionId: string; purpose: CapturePurpose; bearingDeg: number; pitchDeg: number;
   photoSpacingM: number; lineSpacingM: number; speed: number; lines: number; photos: number;
+  /** Phase 3 details. Missing in missions saved by v0.5. */
+  type?: MissionType; cycles?: number[][]; /** Photo spacing of each cycle, when lines differ. */ spacings?: number[]; heightM?: number; minHeightM?: number; headingDeg?: number | null; targetId?: string | null; distanceM?: number; mode?: 'line' | PatternMode | 'stop' | 'chain'; share?: number;
 };
 export type Mission = {
   type: MissionType;
@@ -117,7 +130,25 @@ export type Settings = {
   /** Optional limits with their own reference. `maxHeightM` is the limit above local ground. */
   maxRelativeM: number | null; maxAmslM: number | null;
   optimizeFor: 'energy' | 'time' | 'distance';
+  /** Meaning of the flight height, and how closely it follows the terrain (half of the allowed band). */
+  altitudeMode: AltitudeMode; terrainToleranceM: number; profile: { at: number; heightM: number }[];
+  /** Gimbal patterns. `customPattern` lists photo pitches along a line; "|" separates consecutive lines. */
+  secondPitch: number; ratio: number; triplePitches: number[]; stopPitches: number[]; stopYaws: number[]; customPattern: string; patternMode: PatternMode;
+  gimbalRate: number; gimbalSettleS: number; triggerLatencyS: number;
+  selectiveBufferM: number; facadeTarget: number;
+  /** Structures. null means: derived from the other values. */
+  targetId: string | null; standoffM: number | null; facadeGsdCm: number; facadeFront: number; facadeSide: number; levels: number | null; lowestM: number; facadePitch: number; facades: number[] | null; roofHeightM: number | null;
+  corridorMinLines: number;
 };
+/** Picture or tile service shown under the plan. It never changes a calculation. */
+export type MapLayer = {
+  id: string; name: string; kind: 'xyz' | 'wms' | 'wmts' | 'image'; url: string; attribution: string; opacity: number; visible: boolean; maxZoom: number;
+  resolutionM: number | null; date: string; source: string;
+  /** image: corners in the order top left, top right, bottom right, bottom left; `url` is then a data URL. */
+  corners?: LL[]; crs?: string;
+};
+/** Result of a field test, reported by the owner. AirMapper only stores it. */
+export type FieldTest = { id: string; test: string; date: string; result: 'pass' | 'fail' | 'partial'; appVersion: string; firmware: string; note: string };
 /** One real flight entered by the owner. Percentages are readings, not estimates. */
 export type CalibrationRecord = {
   id: string; date: string; use: boolean; startPct: number; endPct: number; modelWh: number; capacityWh: number;
@@ -138,7 +169,7 @@ export type Project = {
   name: string; notes: string; createdAt: string; modifiedAt: string;
   aircraft: 'mavic-air-2';
   takeoff: { at: LL; ground: HeightValue } | null;
-  terrain: TerrainLayer[]; areas: Area[]; pois: Poi[]; settings: Settings; battery: BatterySettings; returnHome: ReturnAssumptions; mission: Mission | null;
+  terrain: TerrainLayer[]; layers: MapLayer[]; fieldTests: FieldTest[]; areas: Area[]; pois: Poi[]; settings: Settings; battery: BatterySettings; returnHome: ReturnAssumptions; mission: Mission | null;
 };
 
 export type Severity = 'error' | 'warning' | 'info';

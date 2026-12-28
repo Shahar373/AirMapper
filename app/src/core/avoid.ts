@@ -2,7 +2,7 @@ import type { Project, XY } from './types.ts';
 import { buffer, dist, inPoly, inRing, segmentHits, type Frame, type Poly } from './geo.ts';
 import { obstacleTop } from './heights.ts';
 
-export type Barrier = { id: string; name: string; kind: 'nofly' | 'obstacle'; raw: Poly; zone: Poly; nodes: XY[]; box: [number, number, number, number] };
+export type Barrier = { id: string; name: string; kind: 'nofly' | 'obstacle' | 'building'; raw: Poly; zone: Poly; nodes: XY[]; box: [number, number, number, number] };
 
 export const toPoly = (f: Frame, a: { ring: { lat: number; lon: number }[]; holes: { lat: number; lon: number }[][] }): Poly =>
   ({ ring: a.ring.map(p => f.xy(p)), holes: a.holes.map(h => h.map(p => f.xy(p))) });
@@ -29,8 +29,8 @@ function shape(f: Frame, a: Project['areas'][number], m: number) {
 export function barriers(p: Project, f: Frame, flightHeightM: number): Barrier[] {
   const s = p.settings, out: Barrier[] = [];
   for (const a of p.areas) {
-    if (a.kind !== 'nofly' && a.kind !== 'obstacle') continue;
-    if (a.kind === 'obstacle') { const { topM } = obstacleTop(p, a); if (topM !== null && flightHeightM >= topM + s.obstacleMarginM) continue; }
+    if (a.kind !== 'nofly' && a.kind !== 'obstacle' && a.kind !== 'building') continue;
+    if (a.kind !== 'nofly') { const { topM } = obstacleTop(p, a); if (topM !== null && flightHeightM >= topM + s.obstacleMarginM) continue; }
     out.push({ id: a.id, name: a.name, kind: a.kind, ...shape(f, a, a.kind === 'nofly' ? s.noFlyMarginM + s.horizontalUncertaintyM : s.obstacleMarginM + s.horizontalUncertaintyM) });
   }
   return out;

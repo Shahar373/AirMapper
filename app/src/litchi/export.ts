@@ -42,6 +42,9 @@ export function compileLitchi(p: Project, m: Mission, f: Frame, opt: { includeEx
   const pred = predictCaptures(m, p.pois, cam, f);
   if (pred.tooFast.length) issues.push({ code: 'lt-too-fast', severity: 'error', params: { count: pred.missed }, waypoints: pred.tooFast });
   if (m.origin === 'auto') { const c = comparePlan(m.captures, pred.captures, f); issues.push(c.missing || c.extra ? { code: 'lt-plan-differs', severity: 'error', params: { missing: c.missing, extra: c.extra } } : { code: 'lt-plan-matches', severity: 'info', params: { count: c.planned } }); }
+  if (m.passes.some(q => q.mode === 'legstart' || q.mode === 'hold')) issues.push({ code: 'lt-gimbal-schedule', severity: 'warning', params: { waypoints: w.length } });
+  if (m.passes.some(q => q.mode === 'chain')) issues.push({ code: 'lt-heading-chain', severity: 'warning' });
+  if (new Set(w.map(x => Math.round(x.heightM * 10))).size > 1 && p.terrain.length) issues.push({ code: 'lt-terrain-heights', severity: 'info' });
   issues.push({ code: 'lt-experimental', severity: 'info' });
 
   const extraCols = opt.includeExtra ? [...new Set(w.flatMap(x => Object.keys(x.extra ?? {})))] : [], rows = w.map((x, i) => {
@@ -69,9 +72,9 @@ export function checklist(p: Project, m: Mission): ChecklistItem[] {
     { code: 'camera', value: s.camera === '48MP' ? 'Photo, Single, 48MP, 4:3, JPEG' : 'Photo, Single, 12MP, 4:3, JPEG', critical: true },
     { code: 'auto-record', value: 'Off', critical: true },
     { code: 'shutter', value: `1/${s.shutterInv}`, critical: true },
-    { code: 'finish', value: 'Go Home / None', critical: true },
+    { code: 'finish', value: m.waypoints.some(w => w.role === 'return') ? 'None (then return by hand) / Go Home' : 'Go Home / None', critical: true },
     { code: 'signal', value: 'Return to Home', critical: true },
-    { code: 'rth-height', value: `> ${Math.ceil(max)} m`, critical: true },
+    { code: 'rth-height', value: p.returnHome.rthAltitudeM !== null ? `${p.returnHome.rthAltitudeM} m` : `> ${Math.ceil(max)} m`, critical: true },
     { code: 'cruise', value: `${m.passes[0]?.speed ?? m.waypoints[0]?.speed ?? 0} m/s`, critical: false },
     { code: 'rotations', value: 'Managed', critical: false },
     { code: 'focus', value: 'AF, then lock', critical: false },

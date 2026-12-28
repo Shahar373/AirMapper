@@ -1,10 +1,18 @@
-import type { Area, CapturePurpose, CaptureEvent, GimbalSchedule, Issue, Mission, PassInfo, Project, Settings, Waypoint, XY } from './types.ts';
+import type { Area, CapturePurpose, CaptureEvent, Issue, Mission, PassInfo, Project, Settings, Waypoint, XY } from './types.ts';
 import { CAMERAS, MAVIC_AIR_2 } from './defaults.ts';
-import { captureSpeedLimit, centreOffset, footprint, heightForGsd, nadirGsd, spacingFor, type SpeedLimit } from './camera.ts';
-import { bearing, dist, insideParts, localFrame, norm360, rad, type Frame, type Poly } from './geo.ts';
+import { cameraAxes, captureSpeedLimit, centreOffset, footprint, fPx, heightForGsd, nadirGsd, spacingFor } from './camera.ts';
+import { bearing, buffer, dist, inPoly, insideParts, localFrame, norm360, rad, type Frame, type Poly } from './geo.ts';
 import { barriers, blocked, cornerEnvelope, detour, envelopeBlocked, toPoly, type Barrier } from './avoid.ts';
+import { RATES } from './energy.ts';
+import { elevation } from './elevation.ts';
+import { predictCaptures } from './execution.ts';
+import { follow, type Band, type Knot } from './follow.ts';
 import { regionGround } from './heights.ts';
+import { gimbalBlurPx, gimbalSpeedLimit, isConstant, maxGap, maxStep, patternCycles } from './pattern.ts';
 import { pitchAt } from './schedule.ts';
+import { isStructure, structurePlan, structureTargets } from './structures.ts';
+import { option, type Chain, type Item, type Line, type Option, type PassGeometry, type PassSpec, type PreparedPass } from './strokes.ts';
+import { hidden, prisms, wallSamples, wallsOf } from './visibility.ts';
 import { simulate } from './simulate.ts';
 
 export const planHeight = (s: Settings) => s.planBy === 'gsd' ? heightForGsd(CAMERAS[s.camera], s.gsdCm / 100) : s.heightM;
@@ -16,31 +24,45 @@ export function projectFrame(p: Project): Frame {
 /** Everything the generated geometry depends on. */
 export const settingsKey = (p: Project) => JSON.stringify([p.settings, p.takeoff, p.terrain.map(l => [l.id, l.role, l.reference, l.datum]), p.areas.map(({ name: _n, ...a }) => a), p.battery.windSpeed, p.battery.windFromDeg]);
 
-export type PassSpec = {
-  purpose: CapturePurpose; bearing: number; pitch: number; front: number; side: number | null; lineSpacingM: number | null;
-  schedule?: GimbalSchedule; photoSpacingM?: number;
-};
+export type { PassGeometry, PassSpec } from './strokes.ts';
+/** Settings of one region or building: the project settings with its own changes. */
+export const settingsOf = (p: Project, a: Area): Settings => a.overrides ? { ...p.settings, ...a.overrides } : p.settings;
+const NADIR = -85;
 /** The acquisition geometry behind each strategy name. */
 export function passSpecs(s: Settings, b: number): PassSpec[] {
-  const base = { front: s.frontOverlap, side: s.sideOverlap, lineSpacingM: null };
-  const kind = (pitch: number): CapturePurpose => pitch <= -85 ? 'nadir' : 'oblique';
-  if (s.type === 'nadir') return [{ purpose: 'nadir', bearing: b, pitch: -90, ...base }];
+  const base = { front: s.frontOverlap, side: s.sideOverlap, lineSpacingM: null }, nadir: PassSpec = { purpose: 'nadir', bearing: b, pitch: -90, ...base };
+  const kind = (pitch: number): CapturePurpose => pitch <= NADIR ? 'nadir' : 'oblique', cycles = patternCycles(s);
+  if (cycles) { const main = mainPitch(cycles); return [{ purpose: kind(main), bearing: b, pitch: main, ...base, cycles, obliqueFront: s.sparseFrontOverlap }]; }
+  if (s.type === 'nadir' || s.type === 'corridor') return [nadir];
   if (s.type === 'oblique') return [{ purpose: kind(s.obliquePitch), bearing: b, pitch: s.obliquePitch, ...base }];
   if (s.type === 'double') return [b, b + 90].map(x => ({ purpose: kind(s.doublePitch), bearing: norm360(x), pitch: s.doublePitch, ...base }));
-  if (s.type === 'sparse') return [{ purpose: 'nadir', bearing: b, pitch: -90, ...base },
-    { purpose: 'oblique', bearing: norm360(b + 90), pitch: s.sparsePitch, front: s.sparseFrontOverlap, side: null, lineSpacingM: s.sparseLineSpacingM }];
+  if (s.type === 'multiangle') { const main = Math.min(...s.stopPitches), down = s.stopPitches.filter(x => x <= NADIR).map(pitch => ({ pitch, yaw: 0 })), tilted = s.stopPitches.filter(x => x > NADIR), views = [...down, ...s.stopYaws.flatMap((yaw, k) => (k % 2 ? [...tilted].reverse() : tilted).map(pitch => ({ pitch, yaw })))]; /* fewest gimbal and yaw movements */ return [{ purpose: kind(main), bearing: b, pitch: main, ...base, views }]; }
+  const crossing = (x: number): PassSpec => ({ purpose: 'oblique', bearing: norm360(x), pitch: s.sparsePitch, front: s.sparseFrontOverlap, side: null, lineSpacingM: s.sparseLineSpacingM });
+  if (s.type === 'sparse') return [nadir, crossing(b + 90)];
+  if (s.type === 'selective' || s.type === 'adaptive') return [nadir, { ...crossing(b), near: true }, { ...crossing(b + 90), near: true }];
   return [];
 }
-export type PassGeometry = { photoSpacingM: number; maxLineSpacingM: number; speed: number; limit: SpeedLimit; footprint: XY[] };
+/** The pitch that has to meet the requested overlap: nadir when the pattern has it, otherwise the first one. */
+export const mainPitch = (cycles: number[][]) => { const all = cycles.flat(), n = all.filter(x => x <= NADIR); return n.length ? Math.min(...n) : all[0]!; };
 /** Spacing and speed from the projected footprint. Used by the generator and by the validation messages. */
-export function passGeometry(s: Settings, spec: PassSpec, h: number): PassGeometry | null {
-  const cam = CAMERAS[s.camera], hdg = s.heading === 'fixed' ? s.headingDeg : spec.bearing, fp = footprint(cam, h, hdg, spec.pitch);
+export function passGeometry(s: Settings, spec: PassSpec, h: number, line = 0): PassGeometry | null {
+  const cam = CAMERAS[s.camera], hdg = s.heading === 'fixed' ? s.headingDeg : spec.bearing, fp = footprint(cam, h, hdg, spec.pitch), c = spec.cycles?.[line % spec.cycles.length];
   if (!fp) return null;
-  let d = spec.photoSpacingM ?? Math.floor(spacingFor(fp, spec.front, spec.bearing) * 100) / 100;
-  const limit = captureSpeedLimit({ spacingM: d, intervalS: s.intervalS, exposureS: 1 / s.shutterInv, gsd: nadirGsd(cam, h), maxBlurPx: s.maxBlurPx, maxSpeed: MAVIC_AIR_2.maxSpeed });
+  let need = spacingFor(fp, spec.front, spec.bearing), rows = 1;
+  if (c) {
+    need = Infinity; for (const pt of new Set(c)) { const q = footprint(cam, h, hdg, pt); if (!q) return null; need = Math.min(need, spacingFor(q, pt === spec.pitch ? spec.front : spec.obliqueFront ?? spec.front, spec.bearing) / maxGap(c, pt)); }
+    rows = maxGap(spec.cycles!.map(x => x.includes(spec.pitch) ? 1 : 0), 1);
+  }
+  let d = spec.photoSpacingM ?? Math.floor(need * 100) / 100;
+  const gsd = nadirGsd(cam, h); let limit = captureSpeedLimit({ spacingM: d, intervalS: s.intervalS, exposureS: 1 / s.shutterInv, gsd, maxBlurPx: s.maxBlurPx, maxSpeed: MAVIC_AIR_2.maxSpeed });
+  if (c && !isConstant(c) && s.execution === 'continuous') {
+    // The gimbal must keep up, and while it turns it adds its own motion blur.
+    let v = gimbalSpeedLimit(s, c, d); if (s.patternMode === 'legstart') v = Math.min(v, s.maxBlurPx / (1 / gsd / s.shutterInv + gimbalBlurPx(cam, maxStep(c) / d, 1 / s.shutterInv)));
+    if (v < limit.speed) limit = { speed: v, limit: 'gimbal' };
+  }
   const speed = s.speed ?? Math.max(0.1, Math.floor(limit.speed * 100) / 100);
   if (s.trigger === 'time' && s.execution === 'continuous') d = Math.min(d, speed * s.intervalS);
-  return { photoSpacingM: d, maxLineSpacingM: spec.lineSpacingM ?? spacingFor(fp, spec.side!, spec.bearing + 90), speed, limit, footprint: fp };
+  return { photoSpacingM: d, maxLineSpacingM: spec.lineSpacingM ?? spacingFor(fp, spec.side!, spec.bearing + 90) / rows, speed, limit, footprint: fp };
 }
 
 type Interval = [number, number];
@@ -64,25 +86,25 @@ function stripIntervals(p: Poly, v0: number, v1: number): Interval[] {
   for (const r of [p.ring, ...p.holes]) for (const q of r) if (q[1] >= v0 && q[1] <= v1) { vs.add(q[1] - 1e-6); vs.add(q[1] + 1e-6); }
   return merge([...vs].flatMap(v => scan(p, v)));
 }
-type Line = { v: number; ints: Interval[] };
-type Leg = { v: number; a: number; b: number; dir: 1 | -1 };
+type Row = { v: number; i: number; ints: Interval[] };
+type Leg = { v: number; i: number; a: number; b: number; dir: 1 | -1 };
 
 /** Order of lines. `cells` finishes one side of a concave area before moving to the other; otherwise lines are swept through gaps. */
-function order(lines: Line[], flipV: boolean, flipU: boolean, cells: boolean, oneWay: boolean): Leg[] {
+function order(lines: Row[], flipV: boolean, flipU: boolean, cells: boolean, oneWay: boolean): Leg[] {
   const ls = flipV ? [...lines].reverse() : lines, first: 1 | -1 = flipU ? -1 : 1;
   if (!cells) {
     let dir = first; const out: Leg[] = [];
-    for (const l of ls) { const xs = dir > 0 ? l.ints : [...l.ints].reverse(); for (const [a, b] of xs) out.push({ v: l.v, a, b, dir }); if (!oneWay && xs.length) dir = -dir as 1 | -1; }
+    for (const l of ls) { const xs = dir > 0 ? l.ints : [...l.ints].reverse(); for (const [a, b] of xs) out.push({ v: l.v, i: l.i, a, b, dir }); if (!oneWay && xs.length) dir = -dir as 1 | -1; }
     return out;
   }
-  const groups: { v: number; a: number; b: number }[][] = []; let open: { v: number; a: number; b: number }[][] = [];
+  const groups: { v: number; i: number; a: number; b: number }[][] = []; let open: { v: number; i: number; a: number; b: number }[][] = [];
   for (const l of ls) {
     const next: typeof open = [];
     for (const [a, b] of l.ints) {
       const prev = open.filter(g => { const e = g[g.length - 1]!; return e.a < b && e.b > a; });
       const siblings = prev.length === 1 ? l.ints.filter(([c, d]) => { const e = prev[0]![prev[0]!.length - 1]!; return e.a < d && e.b > c; }).length : 0;
       const g = prev.length === 1 && siblings === 1 ? prev[0]! : (groups.push([]), groups[groups.length - 1]!);
-      g.push({ v: l.v, a, b }); next.push(g);
+      g.push({ v: l.v, i: l.i, a, b }); next.push(g);
     }
     open = next;
   }
@@ -98,123 +120,296 @@ function order(lines: Line[], flipV: boolean, flipU: boolean, cells: boolean, on
 const legEnds = (l: Leg): [XY, XY] => l.dir > 0 ? [[l.a, l.v], [l.b, l.v]] : [[l.b, l.v], [l.a, l.v]];
 const pathLength = (ls: Leg[]) => ls.reduce((s, l, i) => { const [p, q] = legEnds(l); return s + dist(p, q) + (i ? dist(legEnds(ls[i - 1]!)[1], p) : 0); }, 0);
 
-type Run = { start: XY; end: XY; n: number; d: number; dir: XY; hdg: number; course: number };
-type PreparedPass = { region: Area; altM: number; h: number; spec: PassSpec; geo: PassGeometry; lines: Line[]; lineSpacing: number; options: Leg[][]; toXY(p: XY): XY };
-
-function preparePass(p: Project, f: Frame, region: Area, spec: PassSpec, h: number): PreparedPass | null {
-  const s = p.settings, geo = passGeometry(s, spec, h);
-  if (!geo) return null;
-  const u: XY = [Math.sin(rad(spec.bearing)), Math.cos(rad(spec.bearing))], w: XY = [u[1], -u[0]];
-  const uv = (q: XY): XY => [q[0] * u[0] + q[1] * u[1], q[0] * w[0] + q[1] * w[1]], toXY = (q: XY): XY => [q[0] * u[0] + q[1] * w[0], q[0] * u[1] + q[1] * w[1]];
-  const conv = (a: Poly): Poly => ({ ring: a.ring.map(uv), holes: a.holes.map(x => x.map(uv)) }), poly = conv(toPoly(f, region));
-  const skip = p.areas.filter(a => a.kind === 'nocapture').map(a => conv(toPoly(f, a)));
-  const vs = poly.ring.map(q => q[1]), v0 = Math.min(...vs) - s.marginM, v1 = Math.max(...vs) + s.marginM, W = v1 - v0;
-  const n = Math.max(1, Math.ceil(W / geo.maxLineSpacingM - 1e-6)) + 1, sp = W / (n - 1), lines: Line[] = [];
-  for (let i = 0; i < n; i++) {
-    const v = v0 + i * sp, inside = Math.min(Math.max(v, v0 + s.marginM), v1 - s.marginM);
-    let ints = stripIntervals(poly, Math.min(v - sp / 2, inside - 0.01), Math.max(v + sp / 2, inside + 0.01)).map(([a, b]) => [a - s.marginM, b + s.marginM] as Interval);
-    ints = merge(ints);
-    for (const k of skip) ints = ints.flatMap(([a, b]) => { const cut = insideParts([a, v], [b, v], k); let t = 0; const out: Interval[] = []; for (const [x, y] of [...cut, [1, 1] as Interval]) { if (x - t > 1e-6) out.push([a + t * (b - a), a + x * (b - a)]); t = y; } return out; });
-    lines.push({ v, ints });
+export type HeightPlan = {
+  /** Upper planned height above the reference surface and the smallest height the overlap has to work at. */
+  h: number; hMin: number; altM: number; minAltM: number; band: ((q: XY) => Band | null) | null; hardLo: boolean; problem?: Issue;
+};
+/** Turns the altitude mode into heights for one area. Overlap is always planned for the smallest height above ground. */
+export function heightPlan(p: Project, f: Frame, a: Area, s: Settings, pitches: number[], level?: { h: number; topM: number }): HeightPlan {
+  const g = regionGround(p, a), e = elevation(p, f), relief = g.maxM - g.minM, r1 = (x: number) => Math.round(x * 10) / 10, T = Math.max(0.5, s.terrainToleranceM);
+  const bad = (h: number, low: number): Issue | undefined => low < 8 ? { code: 'relief-too-large', severity: 'error', params: { name: a.name, relief: r1(relief), height: r1(h), low: r1(low) } } : undefined;
+  if (level) return { h: level.h, hMin: level.h, altM: level.topM + level.h, minAltM: level.topM + level.h, band: null, hardLo: false };
+  let h = planHeight(s); const mode = s.altitudeMode;
+  // Level flight also crosses the ground around the area: run-ups, margins and the offset of oblique lines.
+  let low = g.minM; if (mode === 'region' && e.hasTerrain) { const m = s.marginM + s.turnM + 2 + Math.max(0, ...pitches.map(x => centreOffset(h, x))), r = buffer(toPoly(f, a), m).ring; r.forEach((q, i) => { const n = r[(i + 1) % r.length]!, k = Math.max(1, Math.ceil(dist(q, n) / 8)); for (let j = 0; j < k; j++) { const x = e.ground([q[0] + (n[0] - q[0]) * j / k, q[1] + (n[1] - q[1]) * j / k]); if (x.known) low = Math.min(low, x.zM); } }); }
+  if (mode === 'gsd') h = s.gsdCm / 100 * fPx(CAMERAS[s.camera]) * Math.min(...pitches.map(x => Math.sin(rad(-x))));
+  if (mode === 'takeoff') return { h: h - g.minM, hMin: h - g.maxM, altM: h, minAltM: h, band: null, hardLo: false, ...(bad(h, h - g.maxM) ? { problem: bad(h, h - g.maxM)! } : {}) };
+  if (mode === 'profile') {
+    if (!s.profile.length) return { h, hMin: h, altM: h, minAltM: h, band: null, hardLo: false, problem: { code: 'profile-empty', severity: 'error' } };
+    const lo = Math.min(...s.profile.map(x => x.heightM)), hi = Math.max(...s.profile.map(x => x.heightM)), pr = bad(lo, lo - g.maxM); return { h: hi - g.minM, hMin: lo - g.maxM, altM: lo, minAltM: lo, band: null, hardLo: false, ...(pr ? { problem: pr } : {}) };
   }
-  const corners = s.entry === 'auto' ? [0, 1, 2, 3] : [s.entry];
-  const options = corners.map(c => { const o = [false, true].map(cells => order(lines, (c & 1) > 0, (c & 2) > 0, cells, s.oneWay)); return pathLength(o[1]!) < pathLength(o[0]!) - 1 ? o[1]! : o[0]!; });
-  return { region, h, altM: h + regionGround(p, region).offsetM, spec, geo, lines, lineSpacing: sp, options, toXY };
+  if (mode === 'surface' && !e.hasSurface) return { h, hMin: h, altM: h, minAltM: h, band: null, hardLo: false, problem: { code: 'surface-missing', severity: 'error' } };
+  if (mode !== 'region' && e.hasTerrain) {
+    const pr = bad(h, h - 2 * T), ringMax = (q: XY) => { let z = e.surface(q); for (let k = 0; k < 8; k++) { const y = e.surface([q[0] + 8 * Math.sin(k * Math.PI / 4), q[1] + 8 * Math.cos(k * Math.PI / 4)]); if (y !== null) z = Math.max(z ?? -Infinity, y); } return z; };
+    const at = (q: XY): number | null => { if (mode === 'surface') return ringMax(q); const x = e.ground(q); return x.known ? x.zM : null; };
+    return { h, hMin: h - 2 * T, altM: g.maxM + h - T, minAltM: g.minM + h - 2 * T, hardLo: mode === 'surface', band: q => { const z = at(q); return z === null ? null : { lo: z + h - 2 * T, hi: z + h, z: z + h - T }; }, ...(pr ? { problem: pr } : {}) };
+  }
+  const all = g.maxM - low, base = g.offsetM - g.minM + low, pr = bad(h, h - all); return { h, hMin: h - all, altM: h + base, minAltM: h + base, band: null, hardLo: false, ...(pr ? { problem: pr } : {}) };
 }
-/** Picks region order and one entry corner per pass with the shortest total transit. */
-function sequence(passes: PreparedPass[][], home: XY | null): { pass: PreparedPass; legs: Leg[] }[] {
+
+const axes = (b: number) => { const u: XY = [Math.sin(rad(b)), Math.cos(rad(b))], w: XY = [u[1], -u[0]]; return { uv: (q: XY): XY => [q[0] * u[0] + q[1] * u[1], q[0] * w[0] + q[1] * w[1]], toXY: (q: XY): XY => [q[0] * u[0] + q[1] * w[0], q[0] * u[1] + q[1] * w[1]] }; };
+function rowsOf(p: Project, f: Frame, target: Poly, s: Settings, spec: PassSpec, geo: PassGeometry, near: Poly[] | null) {
+  const { uv, toXY } = axes(spec.bearing), conv = (a: Poly): Poly => ({ ring: a.ring.map(uv), holes: a.holes.map(x => x.map(uv)) }), poly = conv(target), skip = p.areas.filter(a => a.kind === 'nocapture').map(a => conv(toPoly(f, a))), close = near?.map(conv);
+  const vs = poly.ring.map(q => q[1]), v0 = Math.min(...vs) - s.marginM, v1 = Math.max(...vs) + s.marginM, W = v1 - v0, n = Math.max(1, Math.ceil(W / geo.maxLineSpacingM - 1e-6)) + 1, sp = W / (n - 1), rows: Row[] = [];
+  for (let i = 0; i < n; i++) {
+    const v = v0 + i * sp, inside = Math.min(Math.max(v, v0 + s.marginM), v1 - s.marginM), from = Math.min(v - sp / 2, inside - 0.01), to = Math.max(v + sp / 2, inside + 0.01);
+    let ints = stripIntervals(poly, from, to).map(([a, b]) => [a - s.marginM, b + s.marginM] as Interval);
+    ints = merge(ints);
+    if (close) { const c = merge(close.flatMap(k => stripIntervals(k, from, to))); ints = ints.flatMap(([a, b]) => c.flatMap(([x, y]) => Math.min(b, y) - Math.max(a, x) > 0.5 ? [[Math.max(a, x), Math.min(b, y)] as Interval] : [])); }
+    for (const k of skip) ints = ints.flatMap(([a, b]) => { const cut = insideParts([a, v], [b, v], k); let t = 0; const out: Interval[] = []; for (const [x, y] of [...cut, [1, 1] as Interval]) { if (x - t > 1e-6) out.push([a + t * (b - a), a + x * (b - a)]); t = y; } return out; });
+    rows.push({ v, i, ints });
+  }
+  return { rows, spacing: sp, toXY };
+}
+type Job = { target: Area; s: Settings; type: Settings['type']; poly: Poly; level?: { h: number; topM: number } };
+/** Surroundings of the buildings that touch a region. */
+const nearTargets = (p: Project, f: Frame, region: Poly, s: Settings) => prisms(p, f).solids.filter(o => o.kind === 'building' && (s.targetId === null || s.targetId === o.id)).map(o => buffer(o.poly, s.selectiveBufferM)).filter(b => b.ring.some(q => inPoly(q, region)) || region.ring.some(q => inPoly(q, b)));
+
+function gridPass(p: Project, f: Frame, job: Job, spec: PassSpec, hp: HeightPlan): PreparedPass | null {
+  const { s, target } = job, geo = passGeometry(s, spec, hp.hMin); if (!geo) return null;
+  const { rows, spacing, toXY } = rowsOf(p, f, job.poly, s, spec, geo, spec.near ? nearTargets(p, f, job.poly, s) : null), corners = s.entry === 'auto' ? [0, 1, 2, 3] : [s.entry], geos = spec.cycles?.map((_, i) => passGeometry(s, spec, hp.hMin, i)!) ?? [geo];
+  const line = (l: Leg): Line => { const [a, b] = legEnds(l), course = norm360(spec.bearing + (l.dir < 0 ? 180 : 0)), cycle = spec.cycles?.[l.i % spec.cycles.length] ?? null, pitch = cycle && isConstant(cycle) ? cycle[0]! : spec.pitch; return { kind: 'line', a: toXY(a), b: toXY(b), course, hdg: s.heading === 'fixed' ? s.headingDeg : course, pitch, cycle: cycle && !isConstant(cycle) ? cycle : null, geo: geos[l.i % geos.length]!, altM: null, shift: true, slackM: 0 }; };
+  const options = corners.map(c => { const o = [false, true].map(cells => order(rows, (c & 1) > 0, (c & 2) > 0, cells, s.oneWay)); return option((pathLength(o[1]!) < pathLength(o[0]!) - 1 ? o[1]! : o[0]!).map(line)); });
+  return { target, type: job.type, s, spec, geo, lineSpacing: spacing, options, h: hp.h, hMin: hp.hMin, altM: hp.altM, band: hp.band, hardLo: hp.hardLo, minAltM: hp.minAltM };
+}
+/** Pieces of a segment outside a polygon. */
+function outsideParts(a: XY, b: XY, k: Poly): [XY, XY][] { const at = (t: number): XY => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], L = dist(a, b), out: [XY, XY][] = []; let t = 0; for (const [x, y] of [...insideParts(a, b, k), [1, 1] as Interval]) { if ((x - t) * L > 1) out.push([at(t), at(x)]); t = y; } return out; }
+/** Photo lines parallel to a centreline. The number of lines follows from the width, the footprint and the minimum number of lines. */
+function corridorPass(p: Project, f: Frame, job: Job, hp: HeightPlan): PreparedPass | null {
+  const { s, target } = job, c = target.corridor!, spec = passSpecs(s, 0)[0]!, geo = passGeometry(s, spec, hp.hMin); if (!geo) return null;
+  const raw = c.line.map(q => f.xy(q)), keep = raw.map((q, i) => i === 0 || dist(q, raw[i - 1]!) > 0.5), pts = raw.filter((_, i) => keep[i]), wid = (c.widths ?? raw.map(() => c.widthM)).filter((_, i) => keep[i]); if (pts.length < 2) return null;
+  const W = Math.max(...wid), xs = geo.footprint.map(q => q[0]), across = Math.max(...xs) - Math.min(...xs), sp = geo.maxLineSpacingM; let n = Math.max(1, Math.round(s.corridorMinLines));
+  while (n < 200 && (n - 1) * Math.min(sp, n > 1 ? W / (n - 1) : sp) + across * 0.9 < W) n++;
+  const spread = n > 1 ? Math.min(W, (n - 1) * sp) : 0;
+  const skip = p.areas.filter(a => a.kind === 'nocapture').map(a => toPoly(f, a));
+  const side = (k: number): XY[] => { const o = n > 1 ? (k / (n - 1) - 0.5) * spread : 0; return pts.map((q, i) => { const p0 = pts[i - 1], p1 = pts[i + 1], u = (a: XY, b: XY): XY => { const L = dist(a, b); return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; }, a = p0 ? u(p0, q) : u(q, p1!), b = p1 ? u(q, p1) : a, m: XY = [a[1] + b[1], -(a[0] + b[0])], L = Math.hypot(...m) || 1, cos = Math.max(0.35, (m[0] * a[1] - m[1] * a[0]) / L), w = o * (wid[i]! / W) / cos; return [q[0] + m[0] / L * w, q[1] + m[1] / L * w]; }); };
+  const line = (r: XY[], rev: boolean): Item[] => { const q = rev ? [...r].reverse() : [...r]; const ext = (i: number, j: number, m: number): XY => { const L = dist(q[i]!, q[j]!) || 1; return [q[i]![0] + (q[i]![0] - q[j]![0]) / L * m, q[i]![1] + (q[i]![1] - q[j]![1]) / L * m]; }, e = q.map((x, i) => i === 0 ? ext(0, 1, s.marginM) : i === q.length - 1 ? ext(i, i - 1, s.marginM) : x); return e.slice(1).flatMap((b, i): Item[] => { const a = e[i]!; if (dist(a, b) < 1) return []; const course = bearing(a, b); let free: [XY, XY][] = [[a, b]]; for (const k of skip) free = free.flatMap(([x, y]) => outsideParts(x, y, k)); return free.map(([a, b]): Item => ({ kind: 'line', a, b, course, hdg: s.heading === 'fixed' ? s.headingDeg : course, pitch: spec.pitch, cycle: null, geo, altM: null, shift: true, slackM: 0 })); }); };
+  const lines = Array.from({ length: n }, (_, k) => side(k)), options = [0, 1, 2, 3].map(c4 => option((c4 & 1 ? [...lines].reverse() : lines).flatMap((l, i) => line(l, !s.oneWay && i % 2 > 0 !== (c4 & 2) > 0 || s.oneWay && (c4 & 2) > 0))));
+  return { target, type: 'corridor', s, spec, geo, lineSpacing: n > 1 ? spread / (n - 1) : 0, options, h: hp.h, hMin: hp.hMin, altM: hp.altM, band: hp.band, hardLo: hp.hardLo, minAltM: hp.minAltM };
+}
+/**
+ * Oblique lines near buildings, chosen one after another. A line is added while it shows wall samples that fewer than three positions
+ * have seen, best gain per metre first. It stops at the requested share. Ground coverage never depends on it: the nadir grid stays complete.
+ */
+function adaptivePass(p: Project, f: Frame, job: Job, specs: PassSpec[], hp: HeightPlan, nadir: PreparedPass): PreparedPass | null {
+  const { s } = job, all = prisms(p, f).solids, own = all.filter(o => o.kind === 'building' && (s.targetId === null || s.targetId === o.id) && (o.poly.ring.some(q => inPoly(q, job.poly)))), samples = wallSamples(own.flatMap(wallsOf), 3, 1200); if (!samples.length) return null;
+  const cam = CAMERAS[s.camera], F0 = fPx(cam), Wx = cam.widthPx / 2 / F0, Hy = cam.heightPx / 2 / F0, seen = new Uint8Array(samples.length), NEED = 3;
+  const look = (q: XY, hdg: number, pitch: number): number[] => { const g = elevation(p, f).ground(q), z = hp.band ? g.zM + hp.h : hp.altM, A = cameraAxes(hdg, pitch), out: number[] = []; samples.forEach((w, i) => { const dx = w.at[0] - q[0], dy = w.at[1] - q[1], dz = w.at[2] - z, D = dx * A.f[0] + dy * A.f[1] + dz * A.f[2]; if (D <= 0 || D > 2.5 * hp.h || Math.abs(dx * A.r[0] + dy * A.r[1]) > Wx * D || Math.abs(dx * A.d[0] + dy * A.d[1] + dz * A.d[2]) > Hy * D) return; const L = Math.hypot(dx, dy, dz); if (-(dx * w.normal[0] + dy * w.normal[1]) / L < 0.34 || hidden(w.at, [q[0], q[1], z], all)) return; out.push(i); }); return out; };
+  const photos = (l: Line): XY[] => { const L = dist(l.a, l.b), n = Math.max(1, Math.ceil(L / l.geo.photoSpacingM)), c = centreOffset(hp.h, l.pitch); return Array.from({ length: n + 1 }, (_, i): XY => { const t = (i * l.geo.photoSpacingM - (n * l.geo.photoSpacingM - L) / 2) / (L || 1); return [l.a[0] + (l.b[0] - l.a[0]) * t - c * Math.sin(rad(l.hdg)), l.a[1] + (l.b[1] - l.a[1]) * t - c * Math.cos(rad(l.hdg))]; }); };
+  const add = (hits: number[][]) => { for (const h of hits) for (const i of h) if (seen[i]! < 250) seen[i]!++; };
+  for (const it of nadir.options[0]!.items) if (it.kind === 'line') add(photos(it).map(q => look(q, it.hdg, it.pitch)));
+  const cand = specs.flatMap(spec => { const g = gridPass(p, f, { ...job, s: { ...s, entry: 0 } }, spec, hp); return g ? g.options[0]!.items.flatMap(it => it.kind === 'line' ? [0, 180].map(d => { const l: Line = { ...it, hdg: norm360(spec.bearing + d) }; return { l, hits: photos(l).map(q => look(q, l.hdg, l.pitch)) }; }) : []) : []; });
+  const share = () => { let n = 0; for (const x of seen) if (x >= NEED) n++; return n / samples.length; }, chosen: Line[] = [];
+  while (share() < s.facadeTarget && cand.length) {
+    let bi = -1, bg = 0; cand.forEach((c, i) => { const add_ = new Map<number, number>(); for (const h of c.hits) for (const k of h) add_.set(k, (add_.get(k) ?? 0) + 1); let g = 0; for (const [k, n] of add_) g += Math.min(n, Math.max(0, NEED - seen[k]!)); g /= dist(c.l.a, c.l.b) + 30; if (g > bg) { bg = g; bi = i; } });
+    if (bi < 0) break; const c = cand.splice(bi, 1)[0]!; chosen.push(c.l); add(c.hits);
+  }
+  const spec = specs[0]!, geo = passGeometry(s, spec, hp.hMin)!;
+  // Nearest line next, flown in either direction with the heading that the photos need.
+  const tour = (at: XY): Option => { const left = [...chosen], items: Item[] = []; while (left.length) { let bi = 0, rev = false, b = Infinity; left.forEach((l, i) => { for (const r of [false, true]) { const d = dist(at, r ? l.b : l.a); if (d < b) { b = d; bi = i; rev = r; } } }); const l = left.splice(bi, 1)[0]!, x: Line = rev ? { ...l, a: l.b, b: l.a, course: norm360(l.course + 180) } : l; items.push(x); at = x.b; } return option(items); };
+  const box = own.reduce((b, o) => [Math.min(b[0]!, o.box[0]), Math.min(b[1]!, o.box[1]), Math.max(b[2]!, o.box[2]), Math.max(b[3]!, o.box[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  return { target: job.target, type: 'adaptive', s, spec, geo, lineSpacing: geo.maxLineSpacingM, options: chosen.length ? ([[0, 1], [2, 1], [0, 3], [2, 3]] as const).map(([i, j]) => tour([box[i]!, box[j]!])) : [option([])], h: hp.h, hMin: hp.hMin, altM: hp.altM, band: hp.band, hardLo: hp.hardLo, minAltM: hp.minAltM, share: share() };
+}
+/** Picks the order of areas and one entry option per pass with the shortest total transit. Areas with a lower priority number come first. */
+function sequence(passes: PreparedPass[][], rank: number[], home: XY | null): { pass: PreparedPass; items: Item[] }[] {
   const perms = (n: number): number[][] => n <= 1 ? [[...Array(n).keys()]] : perms(n - 1).flatMap(q => Array.from({ length: n }, (_, i) => [...q.slice(0, i), n - 1, ...q.slice(i)]));
   let orders: number[][];
-  if (passes.length <= 5) orders = perms(passes.length);
-  else {                                      // nearest neighbour for many regions
-    const c = passes.map(ps => { const l = ps[0]?.options[0]?.[0]; return l ? ps[0]!.toXY([l.a, l.v]) : [0, 0] as XY; }), left = c.map((_, i) => i), o: number[] = []; let at = home ?? c[0]!;
-    while (left.length) { left.sort((a, b) => dist(at, c[a]!) - dist(at, c[b]!)); const i = left.shift()!; o.push(i); at = c[i]!; }
+  if (passes.length <= 5) orders = perms(passes.length).filter(o => o.every((x, i) => !i || rank[o[i - 1]!]! <= rank[x]!));
+  else {                                      // nearest neighbour for many areas
+    const c = passes.map(ps => ps[0]?.options[0]?.start ?? [0, 0] as XY), left = c.map((_, i) => i), o: number[] = []; let at = home ?? c[0]!;
+    while (left.length) { left.sort((a, b) => rank[a]! - rank[b]! || dist(at, c[a]!) - dist(at, c[b]!)); const i = left.shift()!; o.push(i); at = c[i]!; }
     orders = [o];
   }
-  let best: { pass: PreparedPass; legs: Leg[] }[] = [], cost = Infinity;
+  let best: { pass: PreparedPass; items: Item[] }[] = [], cost = Infinity;
   for (const o of orders) {
-    const seq = o.flatMap(i => passes[i]!).filter(x => x.options.some(q => q.length)); let states: { c: number; at: XY | null; path: number[] }[] = [{ c: 0, at: home, path: [] }];
-    for (const ps of seq) states = ps.options.map((legs, k) => {
-      const a = ps.toXY(legEnds(legs[0]!)[0]), b = ps.toXY(legEnds(legs[legs.length - 1]!)[1]);
-      const from = states.reduce((m, st) => st.c + (st.at ? dist(st.at, a) : 0) < m.c + (m.at ? dist(m.at, a) : 0) ? st : m);
-      return { c: from.c + (from.at ? dist(from.at, a) : 0) + pathLength(legs), at: b, path: [...from.path, k] };
+    const seq = o.flatMap(i => passes[i]!).filter(x => x.options.some(q => q.items.length)); let states: { c: number; at: XY | null; path: number[] }[] = [{ c: 0, at: home, path: [] }];
+    for (const ps of seq) states = ps.options.map((q, k) => {
+      const from = states.reduce((m, st) => st.c + (st.at ? dist(st.at, q.start) : 0) < m.c + (m.at ? dist(m.at, q.start) : 0) ? st : m);
+      return { c: from.c + (from.at ? dist(from.at, q.start) : 0) + q.length, at: q.end, path: [...from.path, k] };
     });
     const end = states.reduce((m, st) => st.c + (home && st.at ? dist(st.at, home) : 0) < m.c + (home && m.at ? dist(m.at, home) : 0) ? st : m), c = end.c + (home && end.at ? dist(end.at, home) : 0);
-    if (c < cost) { cost = c; best = seq.map((ps, i) => ({ pass: ps, legs: ps.options[end.path[i]!]! })); }
+    if (c < cost) { cost = c; best = seq.map((ps, i) => ({ pass: ps, items: ps.options[end.path[i]!]!.items })); }
   }
   return best;
 }
 
+type Run = { start: XY; n: number; d: number; dir: XY; needM: number };
 /** Turns one target line into photo runs: shifts oblique lines back so image centres fall on the target, then removes blocked parts. */
-function makeRuns(s: Settings, pp: PreparedPass, l: Leg, bs: Barrier[]): { runs: Run[]; lostM: number } {
-  const { spec, geo } = pp, course = norm360(spec.bearing + (l.dir < 0 ? 180 : 0)), hdg = s.heading === 'fixed' ? s.headingDeg : course;
-  const c = centreOffset(pp.h, spec.pitch), shift: XY = [-c * Math.sin(rad(hdg)), -c * Math.cos(rad(hdg))];
-  const [p, q] = legEnds(l).map(x => { const y = pp.toXY(x); return [y[0] + shift[0], y[1] + shift[1]] as XY; }) as [XY, XY];
-  const dir: XY = [Math.sin(rad(course)), Math.cos(rad(course))], at = (o: XY, t: number): XY => [o[0] + dir[0] * t, o[1] + dir[1] * t], d = geo.photoSpacingM, L = dist(p, q);
+function makeRuns(pp: PreparedPass, l: Line, bs: Barrier[]): { runs: Run[]; lostM: number } {
+  const c = l.shift ? centreOffset((pp.h + pp.hMin) / 2, l.pitch) : 0, shift: XY = [-c * Math.sin(rad(l.hdg)), -c * Math.cos(rad(l.hdg))], p: XY = [l.a[0] + shift[0], l.a[1] + shift[1]], q: XY = [l.b[0] + shift[0], l.b[1] + shift[1]];
+  const dir: XY = [Math.sin(rad(l.course)), Math.cos(rad(l.course))], at = (o: XY, t: number): XY => [o[0] + dir[0] * t, o[1] + dir[1] * t], d = l.geo.photoSpacingM, L = dist(p, q);
   const n = Math.ceil(L / d - 1e-6), ext = (n * d - L) / 2, S = at(p, -ext), E = at(S, n * d);
-  if (!blocked(at(S, -0.5), at(E, 1.5), bs)) return { runs: [{ start: S, end: E, n, d, dir, hdg, course }], lostM: 0 };
+  if (!blocked(at(S, -0.5), at(E, 1.5), bs)) return { runs: [{ start: S, n, d, dir, needM: L }], lostM: 0 };
   let free: Interval[] = [[0, L]];
   for (const b of bs) free = free.flatMap(([a, z]) => { const A = at(p, a), Z = at(p, z), cut = z - a < 1e-6 ? [] : insideParts(A, Z, b.zone); let t = 0; const out: Interval[] = []; for (const [x, y] of [...cut, [1, 1] as Interval]) { if (x - t > 1e-9) out.push([a + t * (z - a), a + x * (z - a)]); t = y; } return out; });
   const runs: Run[] = [];
   for (const [a, z] of free) {
     const len = z - a - 2; if (len < 0) continue;           // keep 1 m from the barrier at both ends, for the overrun
     const k = Math.floor(len / d + 1e-9), s0 = at(p, a + 1 + (len - k * d) / 2);
-    runs.push({ start: s0, end: at(s0, k * d), n: k, d, dir, hdg, course });
+    runs.push({ start: s0, n: k, d, dir, needM: 0 });
   }
-  return { runs, lostM: L - free.reduce((t, [a, z]) => t + z - a, 0) };
+  const core = (a: number, z: number) => Math.max(0, Math.min(z, L - l.slackM) - Math.max(a, l.slackM));
+  return { runs, lostM: core(0, L) - free.reduce((t, [a, z]) => t + core(a, z), 0) };
 }
 
 export type GenerateResult = { mission: Mission | null; issues: Issue[] };
-export type GenerateOptions = { bearing?: number; specs?: (bearing: number) => PassSpec[] };
+export type GenerateOptions = { bearing?: number; /** Quick version for comparing directions: terrain following is skipped. */ flat?: boolean; specs?: (bearing: number) => PassSpec[] };
 
+/** Distance by which a photo leg stops before the next photo when a waypoint splits a line: the interval restarts there without a double photo. */
+const SPLIT_M = 0.2;
+export type JobList = { passes: PreparedPass[][]; rank: number[]; issues: Issue[]; failed: boolean };
+/** One entry per region or structure, each with its own settings. */
+function jobs(p: Project, f: Frame, b: number, opt: GenerateOptions): JobList {
+  const out: JobList = { passes: [], rank: [], issues: [], failed: false }, bad = (i: Issue) => { out.issues.push(i); if (i.severity === 'error') out.failed = true; };
+  const grid = (job: Job, specs: PassSpec[]) => {
+    const pitches = specs.flatMap(x => x.cycles?.flat() ?? [x.pitch]), hp = heightPlan(p, f, job.target, job.s, pitches, job.level); if (hp.problem) { bad(hp.problem); return []; }
+    if (job.type === 'corridor') { if (!job.target.corridor) { bad({ code: 'corridor-needs-line', severity: 'error', params: { name: job.target.name } }); return []; } const c = corridorPass(p, f, job, hp); return c ? [c] : []; }
+    if ((job.type === 'selective' || job.type === 'adaptive') && !nearTargets(p, f, job.poly, job.s).length) { bad({ code: 'needs-building', severity: 'error', params: { name: job.target.name } }); return []; }
+    if (job.type === 'adaptive') { const n = gridPass(p, f, job, specs[0]!, hp); if (!n) { bad({ code: 'pitch-horizon', severity: 'error' }); return []; } if (opt.flat) return [n]; const x = adaptivePass(p, f, job, specs.slice(1), hp, n); if (x && x.share !== undefined) bad({ code: 'adaptive-share', severity: x.share < job.s.facadeTarget ? 'warning' : 'info', params: { name: job.target.name, share: Math.round(x.share * 100), want: Math.round(job.s.facadeTarget * 100), lines: x.options[0]!.items.length } }); return x ? [n, x] : [n]; }
+    const ps = specs.map(sp => gridPass(p, f, job, sp, hp)); if (ps.some(x => x === null)) { bad({ code: 'pitch-horizon', severity: 'error' }); return []; } return ps as PreparedPass[];
+  };
+  for (const a of p.areas) {
+    if (a.kind !== 'region') continue; const s = settingsOf(p, a); if (s.type === 'manual' && !opt.specs || isStructure(s.type)) continue;
+    out.passes.push(grid({ target: a, s, type: s.type, poly: toPoly(f, a) }, (opt.specs ?? (x => passSpecs(s, x)))(s.bearing ?? b))); out.rank.push(a.priority ?? 5);
+  }
+  for (const a of structureTargets(p)) {
+    const s = settingsOf(p, a), plan = structurePlan(p, f, a, s, s.type as never, planHeight(s)); plan.issues.forEach(bad); const ps = plan.passes;
+    if (plan.roof) { const r: PreparedPass[] = grid({ target: a, s: { ...s, marginM: 0 }, type: 'roof', poly: { ring: plan.roof.ring, holes: [] }, level: plan.roof }, [{ purpose: 'nadir', bearing: s.bearing ?? b, pitch: -90, front: s.frontOverlap, side: s.sideOverlap, lineSpacingM: null }]); ps.push(...r); }
+    out.passes.push(ps); out.rank.push(a.priority ?? 5);
+  }
+  return out;
+}
 function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateResult {
-  const s = p.settings, h = planHeight(s), issues: Issue[] = [], regions = p.areas.filter(a => a.kind === 'region'), specs = (opt.specs ?? (x => passSpecs(s, x)))(b);
-  const prepared = regions.map(r => specs.map(sp => preparePass(p, f, r, sp, h)).filter(x => x !== null));
-  if (prepared.some(x => x.length < specs.length)) return { mission: null, issues: [{ code: 'pitch-horizon', severity: 'error' }] };
-  const home = p.takeoff ? f.xy(p.takeoff.at) : null, seq = sequence(prepared, home), stop = s.execution === 'stop';
-  const wps: Waypoint[] = [], caps: CaptureEvent[] = [], passes: PassInfo[] = [], pos: XY[] = []; let lost = 0, blockedLegs = 0, id = 0;
-  const bsFor = new Map<number, Barrier[]>(), getBs = (alt: number) => { let v = bsFor.get(alt); if (!v) bsFor.set(alt, v = barriers(p, f, alt)); return v; };
+  const s = p.settings, list = jobs(p, f, b, opt), issues: Issue[] = [...list.issues]; if (list.failed) return { mission: null, issues };
+  const home = p.takeoff ? f.xy(p.takeoff.at) : null, seq = sequence(list.passes, list.rank, home), e = elevation(p, f), straight = seq.some(x => x.pass.s.execution === 'stop' || !!x.pass.spec.views);
+  if (straight && seq.some(x => x.pass.s.execution !== 'stop' && !x.pass.spec.views)) issues.push({ code: 'mixed-path', severity: 'info' });
+  const wps: Waypoint[] = [], caps: CaptureEvent[] = [], passes: PassInfo[] = [], pos: XY[] = []; let lost = 0, blockedLegs = 0, id = 0, residual = 0;
+  const bsFor = new Map<number, Barrier[]>(), getBs = (alt: number) => { const k = Math.round(alt * 100) / 100; let v = bsFor.get(k); if (!v) bsFor.set(k, v = barriers(p, f, k)); return v; };
   const push = (at: XY, o: Partial<Waypoint> & { heightM: number }) => {
     pos.push(at); wps.push({ id: `w${++id}`, at: f.ll(at), heightRef: 'takeoff', speed: s.transitSpeed, heading: { mode: 'course' }, pitch: { mode: 'fixed', deg: -90 }, poiId: null, cornerM: 0, trigger: { kind: 'none' }, actions: [], role: 'transit', passId: null, ...o });
   };
   const link = (to: XY, alt: number, pitch: number, role: Waypoint['role'] = 'transit', from = pos[pos.length - 1] ?? home) => {
     if (!from) return;
-    const bs = getBs(alt), way = detour(from, to, bs);
-    if (way === null) { blockedLegs++; return; }
-    for (const q of way) push(q, { heightM: alt, role, pitch: { mode: 'fixed', deg: pitch } });
+    const z0 = wps.length ? wps[wps.length - 1]!.heightM : alt, low = Math.min(z0, alt), high = Math.max(z0, alt), way = detour(from, to, getBs(low));
+    if (way === null) {
+      // Below, the way is closed (for example from a roof to a wall): move at the greater height and change height in place.
+      const over = high - low > 1 ? detour(from, to, getBs(high)) : null; if (over === null) { blockedLegs++; return; }
+      const o = { role, heightM: high, pitch: { mode: 'fixed' as const, deg: pitch } }; if (z0 < high) push(from, o); for (const q of over) push(q, o); if (alt < high) push(to, o); return;
+    }
+    way.forEach((q, i) => push(q, { heightM: Math.max(low, z0 + (alt - z0) * (i + 1) / (way.length + 1)), role, pitch: { mode: 'fixed', deg: pitch } }));
   };
-  seq.forEach(({ pass, legs }, k) => {
-    const pid = `p${k + 1}`, { spec, geo, altM } = pass, bs = getBs(altM); let lines = 0, photos = 0;
-    for (const l of legs) {
-      const { runs, lostM } = makeRuns(s, pass, l, bs); lost += lostM; if (runs.length) lines++;
-      for (const r of runs) {
-        const at = (o: XY, t: number): XY => [o[0] + r.dir[0] * t, o[1] + r.dir[1] * t], pitchOf = (i: number) => spec.schedule ? pitchAt(spec.schedule, i) : spec.pitch;
-        const heading = { mode: 'fixed' as const, deg: r.hdg }, common = { heightM: altM, heading, passId: pid, speed: geo.speed };
-        for (let i = 0; i <= r.n; i++) { const q = at(r.start, i * r.d), pt = pitchOf(i); caps.push({ id: `c${caps.length + 1}`, at: f.ll(q), heightM: altM, headingDeg: r.hdg, pitchDeg: pt, purpose: pt <= -85 ? 'nadir' : 'oblique', passId: pid }); photos++; }
-        if (stop) {
-          link(r.start, altM, spec.pitch);
-          for (let i = 0; i <= r.n; i++) push(at(r.start, i * r.d), { ...common, role: 'stop', pitch: { mode: 'fixed', deg: pitchOf(i) }, speed: s.speed ?? Math.min(5, s.transitSpeed), actions: [{ type: 'stay', value: s.settleS }, { type: 'photo', value: 0 }, ...(s.cameraDelayS > 0 ? [{ type: 'stay' as const, value: s.cameraDelayS }] : [])] });
-          continue;
+  const shot = (q: XY, z: number, hdg: number, pitch: number, pid: string) => caps.push({ id: `c${caps.length + 1}`, at: f.ll(q), heightM: z, headingDeg: norm360(hdg), pitchDeg: pitch, purpose: pitch <= NADIR ? 'nadir' : 'oblique', passId: pid });
+  seq.forEach(({ pass, items }, k) => {
+    const pid = `p${k + 1}`, ps = pass.s, stop = ps.execution === 'stop' || !!pass.spec.views, before = caps.length; let lines = 0, loZ = Infinity, hiZ = -Infinity;
+    const zOf = (q: XY, fixed: number | null) => { if (fixed !== null) return fixed; const x = opt.flat ? null : pass.band?.(q); return x ? Math.round(x.z * 10) / 10 : pass.altM; };
+    const stopAt = (q: XY, z: number, hdg: number, views: { pitch: number; yaw: number }[]) => {
+      const heading = { mode: 'fixed' as const, deg: hdg }, dly = ps.cameraDelayS > 0 ? [{ type: 'stay' as const, value: ps.cameraDelayS }] : [];
+      if (views.length === 1) push(q, { heightM: z, heading, passId: pid, role: 'stop', pitch: { mode: 'fixed', deg: views[0]!.pitch }, speed: ps.speed ?? Math.min(5, s.transitSpeed), actions: [{ type: 'stay', value: ps.settleS }, { type: 'photo', value: 0 }, ...dly] });
+      else { let yaw = 0, tilt = NaN; push(q, { heightM: z, heading, passId: pid, role: 'stop', pitch: { mode: 'free' }, speed: ps.speed ?? Math.min(5, s.transitSpeed), actions: views.flatMap(v => { const out: Waypoint['actions'] = []; if (v.yaw !== yaw) { yaw = v.yaw; out.push({ type: 'rotate', value: norm360(hdg + yaw) }); } if (v.pitch !== tilt) { tilt = v.pitch; out.push({ type: 'tilt', value: tilt }); } out.push({ type: 'stay', value: ps.settleS }, { type: 'photo', value: 0 }); return out; }) }); }
+      views.forEach(v => shot(q, z, hdg + v.yaw, v.pitch, pid));
+    };
+    // One waypoint for every photo. The interval of each leg is longer than the leg, so only the photo at its start is taken.
+    const chain = (poses: { q: XY; z: number; hdg: number; pitch: number }[], geo: PassGeometry, dirIn: XY) => {
+      const v = geo.speed, bs = getBs(Math.min(...poses.map(x => x.z))), first = poses[0]!, last = poses[poses.length - 1]!, a: XY = [first.q[0] - dirIn[0] * ps.turnM, first.q[1] - dirIn[1] * ps.turnM], inOk = ps.turnM > 0 && !blocked(a, first.q, bs), common = (x: typeof first) => ({ heightM: x.z, heading: { mode: 'fixed' as const, deg: x.hdg }, pitch: { mode: 'fixed' as const, deg: x.pitch }, passId: pid, speed: v });
+      link(inOk ? a : first.q, first.z, first.pitch); if (inOk) push(a, { ...common(first), role: 'runin', cornerM: ps.turnM });
+      poses.forEach((x, i) => {
+        const nx = poses[i + 1], L = nx ? dist(x.q, nx.q) : 1, hold = ps.patternMode === 'hold' && nx && nx.pitch !== x.pitch ? Math.max(0.7, v * (ps.triggerLatencyS + 0.2)) : 0, held = hold > 0 && hold < L - 0.7;
+        if (hold && !held) holdFail++;
+        push(x.q, { ...common(x), role: 'capture', cornerM: 0.2, trigger: { kind: 'distance', valueM: Math.ceil((held ? hold : L) + 1) } }); shot(x.q, x.z, x.hdg, x.pitch, pid);
+        if (held) push([x.q[0] + (nx.q[0] - x.q[0]) * hold / L, x.q[1] + (nx.q[1] - x.q[1]) * hold / L], { ...common(x), heightM: x.z + (nx.z - x.z) * hold / L, role: 'capture', cornerM: 0.2 });
+      });
+      const prev = poses[poses.length - 2] ?? first, L = dist(prev.q, last.q), u: XY = L > 0.01 ? [(last.q[0] - prev.q[0]) / L, (last.q[1] - prev.q[1]) / L] : dirIn, z: XY = [last.q[0] + u[0], last.q[1] + u[1]]; if (!blocked(last.q, z, bs)) push(z, { ...common(last), role: 'runout', cornerM: 0.2, speed: s.transitSpeed });
+    };
+    let holdFail = 0;
+    for (const it of items) {
+      if (it.kind === 'chain') {
+        // Positions inside a barrier are dropped; the rest is flown in pieces.
+        const parts: Chain['poses'][] = [[]]; for (const x of it.poses) { const bs = getBs(x.altM), l = parts[parts.length - 1]!; if (blocked(x.q, x.q, bs)) { lost += it.geo.photoSpacingM; if (l.length) parts.push([]); continue; } if (l.length && !stop && blocked(l[l.length - 1]!.q, x.q, bs)) parts.push([]); parts[parts.length - 1]!.push(x); }
+        for (const part of parts) { if (!part.length) continue; lines++; for (const x of part) { loZ = Math.min(loZ, x.altM); hiZ = Math.max(hiZ, x.altM); }
+          if (stop) for (const x of part) { link(x.q, x.altM, x.pitch); stopAt(x.q, x.altM, x.hdg, [{ pitch: x.pitch, yaw: 0 }]); }
+          else { const u = part[1] ? bearing(part[0]!.q, part[1].q) : part[0]!.hdg; chain(part.map(x => ({ q: x.q, z: x.altM, hdg: x.hdg, pitch: x.pitch })), it.geo, [Math.sin(rad(u)), Math.cos(rad(u))]); } }
+        continue;
+      }
+      const l = it, low = l.altM ?? pass.minAltM, bs = getBs(low), { runs, lostM } = makeRuns(pass, l, bs); lost += lostM; if (runs.length) lines++;
+      for (const r0 of runs) {
+        let r = r0; const at = (o: XY, t: number): XY => [o[0] + r.dir[0] * t, o[1] + r.dir[1] * t], pitchOf = (i: number) => l.cycle ? l.cycle[i % l.cycle.length]! : pass.spec.schedule ? pitchAt(pass.spec.schedule, i) : l.pitch;
+        const note = (z: number) => { loZ = Math.min(loZ, z); hiZ = Math.max(hiZ, z); return z; };
+        if (stop) { const z0 = note(zOf(r.start, l.altM)); link(r.start, z0, l.pitch); for (let i = 0; i <= r.n; i++) { const q = at(r.start, i * r.d); stopAt(q, note(zOf(q, l.altM)), l.hdg, pass.spec.views ?? [{ pitch: pitchOf(i), yaw: 0 }]); } continue; }
+        if (l.cycle) { chain(Array.from({ length: r.n + 1 }, (_, i) => { const q = at(r.start, i * r.d); return { q, z: note(zOf(q, l.altM)), hdg: l.hdg, pitch: pitchOf(i) }; }), l.geo, r.dir); continue; }
+        // A line at constant pitch: photos at equal distances, split only where the height has to change.
+        const fit = (): { m: number; z: number }[] => {
+          const len = r.n * r.d, flat = l.altM !== null || !pass.band || !!opt.flat; if (flat || r.n === 0) { const z = zOf(r.start, l.altM); return [{ m: 0, z }, { m: r.n, z }]; }
+          const o = follow(t => at(r.start, t), len, pass.band!, { step: Math.min(e.stepM, r.d), snap: t => Math.round(t / r.d) * r.d, minGap: r.d * 0.9 }); residual = Math.max(residual, o.residualM);
+          let ks: Knot[] = o.knots; if (pass.hardLo) ks = lift(ks, t => pass.band!(at(r.start, t))?.lo ?? -Infinity, e.stepM); return ks.map(x => ({ m: Math.round(x.t / r.d), z: Number.isFinite(x.z) ? Math.round(x.z * 10) / 10 : pass.altM }));
+        };
+        let ks = fit(); if ((ks.length - 2) * SPLIT_M > r.n * r.d - r.needM + 1e-9 && ks.length > 2) { r = { ...r, start: at(r.start, -r.d / 2), n: r.n + 1 }; ks = fit(); }
+        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = Math.min(1, 0.3 * r.d), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
+        const lastJ = ks.length - 2, tEnd = ts[lastJ]! + (r.n - ks[lastJ]!.m) * r.d, end = at(r.start, tEnd), z0 = note(ks[0]!.z), z1 = note(ks[ks.length - 1]!.z), a = at(r.start, -ps.turnM), z = at(end, over + ps.turnM);
+        const inOk = ps.turnM > 0 && !blocked(a, r.start, bs), outOk = ps.turnM > 0 && !blocked(end, z, bs);
+        link(inOk ? a : r.start, z0, l.pitch);
+        if (inOk) push(a, { ...common, heightM: z0, role: 'runin', cornerM: ps.turnM });
+        const single = r.n === 0, legLen = tEnd + over;
+        for (let j = 0; j <= lastJ; j++) {
+          const from = ts[j]!, to = j === lastJ ? tEnd : ts[j + 1]!, za = note(ks[j]!.z), zb = ks[j + 1]!.z;
+          push(at(r.start, from), { ...common, heightM: za, role: 'capture', cornerM: 0.2, trigger: ps.trigger === 'time' ? { kind: 'time', valueS: single ? Math.ceil(legLen / l.geo.speed) + ps.intervalS : ps.intervalS } : { kind: 'distance', valueM: single ? legLen + 1 : r.d } });
+          const until = j === lastJ ? r.n : ks[j + 1]!.m - 1; for (let i = ks[j]!.m; i <= until; i++) { const t = from + (i - ks[j]!.m) * r.d; shot(at(r.start, t), za + (zb - za) * (to > from ? Math.min(1, (t - from) / (to - from + (j === lastJ ? over : 0))) : 0), l.hdg, l.pitch, pid); }
         }
-        const over = Math.min(1, 0.3 * r.d), pitch = { mode: 'fixed' as const, deg: spec.pitch }, a = at(r.start, -s.turnM), z = at(r.end, over + s.turnM);
-        const inOk = s.turnM > 0 && !blocked(a, r.start, bs), outOk = s.turnM > 0 && !blocked(r.end, z, bs), S = inOk ? a : r.start;
-        link(S, altM, spec.pitch);
-        if (inOk) push(a, { ...common, role: 'runin', pitch, cornerM: s.turnM });
-        const single = r.n === 0, legLen = r.n * r.d + over;
-        push(r.start, { ...common, role: 'capture', pitch, cornerM: 0.2, trigger: s.trigger === 'time' ? { kind: 'time', valueS: single ? Math.ceil(legLen / geo.speed) + s.intervalS : s.intervalS } : { kind: 'distance', valueM: single ? legLen + 1 : r.d } });
-        push(at(r.end, over), { ...common, role: 'runout', pitch, cornerM: outOk ? 0.2 : 1, speed: outOk ? geo.speed : s.transitSpeed });
-        if (outOk) push(z, { ...common, role: 'runout', pitch, cornerM: s.turnM, speed: s.transitSpeed });
+        push(at(end, over), { ...common, heightM: z1, role: 'runout', cornerM: outOk ? 0.2 : 1, speed: outOk ? l.geo.speed : s.transitSpeed });
+        if (outOk) push(z, { ...common, heightM: z1, role: 'runout', cornerM: ps.turnM, speed: s.transitSpeed });
       }
     }
-    passes.push({ id: pid, regionId: pass.region.id, purpose: spec.purpose, bearingDeg: spec.bearing, pitchDeg: spec.pitch, photoSpacingM: geo.photoSpacingM, lineSpacingM: pass.lineSpacing, speed: geo.speed, lines, photos });
+    if (holdFail) issues.push({ code: 'hold-too-short', severity: 'warning', params: { count: holdFail } });
+    const cyc = pass.spec.cycles?.some(c => !isConstant(c)), g0 = pass.geo;
+    passes.push({ id: pid, regionId: pass.target.id, purpose: pass.spec.purpose, bearingDeg: pass.spec.bearing, pitchDeg: pass.spec.pitch, photoSpacingM: g0.photoSpacingM, lineSpacingM: pass.lineSpacing, speed: g0.speed, lines, photos: caps.length - before, type: pass.type, heightM: pass.h, minHeightM: pass.hMin, headingDeg: ps.heading === 'fixed' ? ps.headingDeg : null, targetId: pass.target.kind === 'building' ? pass.target.id : null, mode: stop ? 'stop' : items[0]?.kind === 'chain' ? 'chain' : cyc ? ps.patternMode : 'line', ...(pass.spec.cycles ? { cycles: pass.spec.cycles, spacings: pass.spec.cycles.map((_, i) => passGeometry(ps, pass.spec, pass.hMin, i)!.photoSpacingM) } : pass.spec.views ? { cycles: [pass.spec.views.map(v => v.pitch)] } : {}), ...(pass.distanceM ? { distanceM: pass.distanceM } : {}), ...(pass.share !== undefined ? { share: pass.share } : {}) });
   });
-  if (!wps.length) return { mission: null, issues: [{ code: 'nothing-to-capture', severity: 'error' }] };
+  if (!wps.length) return { mission: null, issues: [...issues, { code: 'nothing-to-capture', severity: 'error' }] };
   if (home) link(home, wps[wps.length - 1]!.heightM, wps[wps.length - 1]!.pitch.mode === 'fixed' ? (wps[wps.length - 1]!.pitch as { deg: number }).deg : -90, 'return');
-  const turns = stop ? null : fitCorners(wps, pos, (e, i) => !!envelopeBlocked(e, getBs(Math.min(...[i - 1, i, i + 1].map(k => wps[k]!.heightM)))));
+  const mission: Mission = { type: s.type, origin: 'auto', path: straight ? 'straight' : 'curved', waypoints: wps, captures: caps, passes, lostCaptureM: lost, settingsKey: settingsKey(p), gridBearingDeg: b };
+  if (!opt.flat) {
+    if (s.altitudeMode === 'profile') applyProfile(p, f, mission, pos);
+    if (e.hasTerrain) { const n = clearTransits(p, f, wps, pos, home, () => `w${++id}`); if (n) issues.push({ code: 'terrain-waypoints', severity: 'info', params: { count: n } }); }
+    const slow = limitClimb(wps, pos); if (slow.length) issues.push({ code: 'climb-limits-speed', severity: 'info', params: { count: slow.length }, waypoints: slow });
+    if (residual > 0.5) issues.push({ code: 'terrain-residual', severity: 'warning', params: { height: Math.round(residual * 10) / 10 } });
+  }
+  const turns = straight ? null : fitCorners(wps, pos, (e, i) => !!envelopeBlocked(e, getBs(Math.min(...[i - 1, i, i + 1].map(k => wps[k]!.heightM)))));
   if (turns?.reduced.length) issues.push({ code: 'corner-reduced', severity: 'info', params: { count: turns.reduced.length }, waypoints: turns.reduced });
   if (turns?.shortLeg.length) issues.push({ code: 'corner-short-leg', severity: 'info', params: { count: turns.shortLeg.length, asked: s.turnM, used: Math.min(...turns.shortLeg.map(i => wps[i]!.cornerM)) }, waypoints: turns.shortLeg });
   if (blockedLegs) issues.push({ code: 'no-route', severity: 'error', params: { count: blockedLegs } });
-  return { mission: { type: s.type, origin: 'auto', path: stop ? 'straight' : 'curved', waypoints: wps, captures: caps, passes, lostCaptureM: lost, settingsKey: settingsKey(p), gridBearingDeg: b }, issues };
+  return { mission, issues };
+}
+/** Raises knots until no sample lies below its lower limit. */
+function lift(ks: Knot[], lo: (t: number) => number, step: number): Knot[] {
+  const out = ks.map(k => ({ ...k }));
+  for (let round = 0; round < 4; round++) for (let j = 0; j < out.length - 1; j++) { const a = out[j]!, b = out[j + 1]!; let up = 0; const n = Math.max(1, Math.ceil((b.t - a.t) / step)); for (let i = 0; i <= n; i++) { const t = a.t + (b.t - a.t) * i / n; up = Math.max(up, lo(t) - (a.z + (b.z - a.z) * i / n)); } if (up > 1e-6) { a.z += up; b.z += up; } }
+  return out;
+}
+/** Manual altitude profile: height above take-off against the share of the route from first to last waypoint. */
+function applyProfile(p: Project, f: Frame, m: Mission, pos: XY[]) {
+  const pr = [...p.settings.profile].sort((a, b) => a.at - b.at), cum = [0]; for (let i = 1; i < pos.length; i++) cum.push(cum[i - 1]! + dist(pos[i - 1]!, pos[i]!)); const total = cum[cum.length - 1]! || 1;
+  const z = (t: number) => { const j = pr.findIndex(x => x.at >= t); if (j < 0) return pr[pr.length - 1]!.heightM; if (j === 0) return pr[0]!.heightM; const a = pr[j - 1]!, b = pr[j]!; return a.heightM + (b.heightM - a.heightM) * (b.at > a.at ? (t - a.at) / (b.at - a.at) : 1); };
+  m.waypoints.forEach((w, i) => { w.heightM = Math.round(z(cum[i]! / total) * 10) / 10; }); const c = predictCaptures(m, [], CAMERAS[p.settings.camera], f).captures; if (c.length === m.captures.length) m.captures.forEach((x, i) => { x.heightM = c[i]!.heightM; });
+}
+/** Adds waypoints to flight legs without photos where a straight leg would come too close to the terrain or leave the height limit. */
+function clearTransits(p: Project, f: Frame, wps: Waypoint[], pos: XY[], home: XY | null, id: () => string): number {
+  const e = elevation(p, f), s = p.settings; let added = 0;
+  const band = (q: XY): Band | null => { const g = e.ground(q), top = e.surface(q); if (!g.known && top === null) return null; const lo = Math.max(g.known ? g.zM + (g.uncertaintyM ?? 0) : -Infinity, top ?? -Infinity) + s.obstacleMarginM + 1, hi = Math.max(lo + 1, g.known ? g.zM + s.maxHeightM - 1 : Infinity); return { lo, hi, z: Number.isFinite(hi) ? (lo + hi) / 2 : lo + 5 }; };
+  const need = (a: XY, b: XY, za: number, zb: number) => follow(t => { const L = dist(a, b) || 1; return [a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L]; }, dist(a, b), band, { step: e.stepM, z0: za, z1: zb, minGap: 5, max: 30 }).knots.slice(1, -1);
+  for (let i = 0; i < wps.length - 1; i++) {
+    const a = wps[i]!, b = wps[i + 1]!, L = dist(pos[i]!, pos[i + 1]!); if (a.trigger.kind !== 'none' || L < 12 || a.role === 'stop' && b.role === 'stop' && a.passId === b.passId && L < 40) continue;
+    const ks = need(pos[i]!, pos[i + 1]!, a.heightM, b.heightM); if (!ks.length) continue; const from = pos[i]!, to = pos[i + 1]!;
+    const extra = ks.map((k): Waypoint => ({ ...a, id: id(), at: f.ll([from[0] + (to[0] - from[0]) * k.t / L, from[1] + (to[1] - from[1]) * k.t / L]), heightM: Math.round(k.z * 10) / 10, role: b.role === 'return' ? 'return' : 'transit', passId: null, actions: [], heading: { mode: 'course' }, cornerM: 1, speed: s.transitSpeed }));
+    wps.splice(i + 1, 0, ...extra); pos.splice(i + 1, 0, ...ks.map((k): XY => [from[0] + (to[0] - from[0]) * k.t / L, from[1] + (to[1] - from[1]) * k.t / L])); i += extra.length; added += extra.length;
+  }
+  if (home) for (const end of [false, true]) {          // flight out and home: extra points before the first and after the last waypoint
+    const i = end ? wps.length - 1 : 0, w = wps[i]!, L = dist(home, pos[i]!); if (L < 12) continue; const a = end ? pos[i]! : home, b = end ? home : pos[i]!, ks = need(a, b, w.heightM, w.heightM); if (!ks.length) continue;
+    const at = ks.map((k): XY => [a[0] + (b[0] - a[0]) * k.t / L, a[1] + (b[1] - a[1]) * k.t / L]), extra = ks.map((k, j): Waypoint => ({ ...w, id: id(), at: f.ll(at[j]!), heightM: Math.round(k.z * 10) / 10, role: end ? 'return' : 'transit', passId: null, actions: [], trigger: { kind: 'none' }, heading: { mode: 'course' }, pitch: w.pitch.mode === 'free' ? { mode: 'fixed', deg: -90 } : w.pitch, cornerM: 1, speed: s.transitSpeed }));
+    if (end) { wps.push(...extra); pos.push(...at); } else { wps.unshift(...extra); pos.unshift(...at); } added += extra.length;
+  }
+  return added;
+}
+/** Slows legs whose climb or descent would exceed the planning rates (3 m/s up, 2 m/s down; published limits are 4 and 3). */
+function limitClimb(wps: Waypoint[], pos: XY[]): number[] {
+  const out: number[] = []; for (let i = 0; i < wps.length - 1; i++) { const w = wps[i]!, dz = wps[i + 1]!.heightM - w.heightM, L = dist(pos[i]!, pos[i + 1]!); if (Math.abs(dz) < 0.05 || L < 0.05) continue; const v = (dz > 0 ? RATES.climb : RATES.descend) * L / Math.abs(dz); if (v >= w.speed) continue; if (w.trigger.kind === 'time') w.trigger = { kind: 'time', valueS: w.trigger.valueS * w.speed / v }; w.speed = Math.max(0.1, Math.floor(v * 100) / 100); out.push(i); } return out;
 }
 /**
  * Limits every corner to less than half of the shorter neighbouring leg, then shrinks it until its whole swept area is clear.
@@ -234,28 +429,30 @@ export function fitCorners(wps: Waypoint[], pos: XY[], hits?: (envelope: [XY, XY
 
 /** Generates the mission for the current settings. Never changes a setting: conflicts come back as issues. */
 export function generate(p: Project, opt: GenerateOptions = {}): GenerateResult {
-  const s = p.settings, regions = p.areas.filter(a => a.kind === 'region');
+  const s = p.settings, regions = p.areas.filter(a => a.kind === 'region' && (opt.specs || settingsOf(p, a).type !== 'manual' && !isStructure(settingsOf(p, a).type))), targets = structureTargets(p);
   if (s.type === 'manual' && !opt.specs) return { mission: null, issues: [] };
-  if (!regions.length) return { mission: null, issues: [{ code: 'no-region', severity: 'info' }] };
+  if (!regions.length && !targets.length) return { mission: null, issues: [isStructure(s.type) ? { code: 'no-building', severity: 'info' } : { code: 'no-region', severity: 'info' }] };
   const f = projectFrame(p), fixed = opt.bearing ?? s.bearing;
   if (!(planHeight(s) > 0)) return { mission: null, issues: [{ code: 'height-invalid', severity: 'error' }] };
   if (estimatePhotos(p, f) > 20000) return { mission: null, issues: [{ code: 'too-large', severity: 'error' }] };
   if (fixed !== null) return build(p, f, norm360(fixed), opt);
+  // With terrain following or line selection the direction is chosen with a quick version, then built in full.
+  const quick = elevation(p, f).hasTerrain || p.areas.some(a => settingsOf(p, a).type === 'adaptive'), trial = quick ? { ...opt, flat: true } : opt;
   const cands = new Set<number>(); for (let a = 0; a < 180; a += 15) cands.add(a);
-  for (const r of regions) { const ring = r.ring.map(q => f.xy(q)); if (ring.length <= 12) ring.forEach((q, i) => cands.add(Math.round(bearing(q, ring[(i + 1) % ring.length]!) * 10 % 1800) / 10)); }
+  for (const r of [...regions, ...targets]) { const ring = r.ring.map(q => f.xy(q)); if (ring.length <= 12) ring.forEach((q, i) => cands.add(Math.round(bearing(q, ring[(i + 1) % ring.length]!) * 10 % 1800) / 10)); }
   let best: GenerateResult | null = null, cost = Infinity;
   const tryAngle = (a: number) => {
-    const r = build(p, f, a, opt); if (!r.mission) { best ??= r; return; }
-    const m = simulate(p, r.mission), c = (s.optimizeFor === 'energy' ? m.wh : s.optimizeFor === 'time' ? m.seconds : m.distanceM) + (r.issues.length ? 1e6 : 0) + r.mission.lostCaptureM * 1e-3;
+    const r = build(p, f, a, trial); if (!r.mission) { best ??= r; return; }
+    const m = simulate(p, r.mission), c = (s.optimizeFor === 'energy' ? m.wh : s.optimizeFor === 'time' ? m.seconds : m.distanceM) + r.issues.filter(i => i.severity !== 'info').length * 1e6 + r.mission.lostCaptureM * 1e-3;
     if (c < cost - 1e-6) { cost = c; best = r; }
   };
+  const grid = regions.some(r => settingsOf(p, r).bearing === null && settingsOf(p, r).type !== 'corridor') || targets.some(t => ['roof', 'structure'].includes(settingsOf(p, t).type));
+  if (!grid) return build(p, f, 0, opt);
   for (const a of cands) tryAngle(a);
   const b0 = (best as GenerateResult | null)?.mission?.gridBearingDeg;
   if (b0 !== null && b0 !== undefined) for (const d of [-7, -3, 3, 7]) tryAngle(norm360(b0 + d));
-  return best!;
+  const got = best as GenerateResult | null; return quick && got?.mission ? build(p, f, got.mission.gridBearingDeg!, opt) : got!;
 }
 function estimatePhotos(p: Project, f: Frame) {
-  const s = p.settings, sp = passSpecs(s, 0).map(x => passGeometry(s, x, planHeight(s))).filter(x => x !== null);
-  const area = p.areas.filter(a => a.kind === 'region').reduce((t, a) => { const r = a.ring.map(q => f.xy(q)), xs = r.map(q => q[0]), ys = r.map(q => q[1]); return t + (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); }, 0);
-  return sp.reduce((t, g) => t + area / (g.photoSpacingM * g.maxLineSpacingM), 0);
+  return p.areas.filter(a => a.kind === 'region').reduce((sum, a) => { const s = settingsOf(p, a); if (isStructure(s.type)) return sum; const g = regionGround(p, a), h = Math.max(8, planHeight(s) - (g.maxM - g.minM)), r = a.ring.map(q => f.xy(q)), xs = r.map(q => q[0]), ys = r.map(q => q[1]), box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); return sum + passSpecs(s, 0).map(x => passGeometry(s, x, h)).filter(x => x !== null).reduce((t, q) => t + box / (q.photoSpacingM * q.maxLineSpacingM), 0); }, 0);
 }

@@ -68,7 +68,7 @@ export const motionBlurPx = (speed: number, exposureS: number, gsd: number) => s
 /** Slowest shutter (as 1/x) that keeps blur inside the limit. */
 export const shutterFor = (speed: number, gsd: number, maxBlurPx: number) => Math.ceil(speed / (maxBlurPx * gsd));
 
-export type SpeedLimit = { speed: number; limit: 'interval' | 'blur' | 'aircraft' };
+export type SpeedLimit = { speed: number; limit: 'interval' | 'blur' | 'aircraft' | 'gimbal' };
 /** Fastest ground speed that keeps photo spacing and blur inside their limits. */
 export function captureSpeedLimit(o: { spacingM: number; intervalS: number; exposureS: number; gsd: number; maxBlurPx: number; maxSpeed: number }): SpeedLimit {
   const all: SpeedLimit[] = [{ speed: o.spacingM / o.intervalS, limit: 'interval' }, { speed: o.maxBlurPx * o.gsd / o.exposureS, limit: 'blur' }, { speed: o.maxSpeed, limit: 'aircraft' }];

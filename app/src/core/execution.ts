@@ -72,6 +72,7 @@ export function legKind(wps: Waypoint[], pos: XY[], i: number): FlightSegmentKin
     const p = pos[i - 1], c = bearing(pos[i]!, pos[i + 1]!), prev = p && wps[i - 1]!.role === 'stop' ? angleDiff(bearing(p, pos[i]!), c) : 0, nxt = pos[i + 2] && wps[i + 2]!.role === 'stop' ? angleDiff(c, bearing(pos[i + 1]!, pos[i + 2]!)) : 0;
     return h || Math.min(prev, nxt) > 20 || (prev > 20 && nxt > 20) ? 'turn' : 'capture';
   }
+  if (a.role === 'capture' && b.role === 'capture' && a.passId === b.passId) return 'capture';
   return a.passId !== null && a.passId === b.passId ? 'turn' : 'transit';
 }
 /** Every leg flown under mission control or assumed after it. `from: -1` is the flight from take-off, `to: -1` the straight flight home. */

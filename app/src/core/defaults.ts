@@ -26,6 +26,10 @@ export const defaultSettings = (): Settings => ({
   execution: 'continuous', trigger: 'distance', intervalS: 3, speed: null, shutterInv: 1000, maxBlurPx: 0.5,
   bearing: null, entry: 'auto', oneWay: false, marginM: 0, turnM: 5, heading: 'course', headingDeg: 0,
   transitSpeed: 8, settleS: 2, cameraDelayS: 1, noFlyMarginM: 5, obstacleMarginM: 10, horizontalUncertaintyM: 1.5, maxRelativeM: null, maxAmslM: null, optimizeFor: 'energy',
+  altitudeMode: 'region', terrainToleranceM: 2, profile: [],
+  secondPitch: -60, ratio: 2, triplePitches: [-90, -65, -45], stopPitches: [-90, -60], stopYaws: [0], customPattern: '-90,-90,-60|-90', patternMode: 'legstart',
+  gimbalRate: 60, gimbalSettleS: 0.3, triggerLatencyS: 0.3, selectiveBufferM: 15, facadeTarget: 0.9,
+  targetId: null, standoffM: null, facadeGsdCm: 0.8, facadeFront: 0.75, facadeSide: 0.6, levels: null, lowestM: 8, facadePitch: -15, facades: null, roofHeightM: null, corridorMinLines: 2,
 });
 export const defaultBattery = (): BatterySettings => ({
   capacityWh: MAVIC_AIR_2.batteryWh, healthPct: 100, startPct: 100, reservePct: 30, factor: 1, conservativeFactor: 1.45,
@@ -37,12 +41,12 @@ export const unknownHeight = (reference: HeightValue['reference'] = 'takeoff'): 
 let counter = 0;
 export const newId = (p: string) => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
 export const newArea = (kind: AreaKind, name: string, ring: LL[], holes: LL[][] = []): Area => ({
-  id: newId('a'), kind, name, ring, holes, ground: unknownHeight(), ...(kind === 'obstacle' ? { obstacleHeight: unknownHeight('agl') } : {}),
+  id: newId('a'), kind, name, ring, holes, ground: unknownHeight(), ...(kind === 'obstacle' || kind === 'building' ? { obstacleHeight: unknownHeight('agl') } : {}), ...(kind === 'building' ? { heightBasis: 'manual' as const } : {}),
 });
 export function newProject(name = 'Untitled'): Project {
   const now = new Date().toISOString();
   return {
     format: 'airmapper-project', schemaVersion: 2, appVersion: APP_VERSION, name, notes: '', createdAt: now, modifiedAt: now,
-    aircraft: 'mavic-air-2', takeoff: null, terrain: [], areas: [], pois: [], settings: defaultSettings(), battery: defaultBattery(), returnHome: { rthAltitudeM: null, rthSpeed: 8 }, mission: null,
+    aircraft: 'mavic-air-2', takeoff: null, terrain: [], layers: [], fieldTests: [], areas: [], pois: [], settings: defaultSettings(), battery: defaultBattery(), returnHome: { rthAltitudeM: null, rthSpeed: 8 }, mission: null,
   };
 }
