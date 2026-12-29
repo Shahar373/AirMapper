@@ -21,7 +21,7 @@ All results are software tests. **No aircraft test and no import into Litchi has
 | Import losses, field-test evidence | `import-honesty.test.ts` (7) |
 | Missions of v0.5 and v0.9 keep every waypoint | `migration.test.ts`, `advanced.test.ts`, browser |
 | 240 random missions, 1,500 stress missions | `random.test.ts`, `stress-a/b/c.test.ts` |
-| Missions that once failed | `regressions.test.ts` (14), ten stored seeds |
+| Missions that once failed | `regressions.test.ts` (14), 13 stored seeds |
 
 Details, including what was changed in existing tests: `PHASE4_REGRESSION_RESULTS.md`. Performance: `PERFORMANCE.md`.
 

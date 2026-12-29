@@ -33,7 +33,7 @@ No test was removed, skipped or made more tolerant.
 | F-10 | Browser: progress and stop, stale results |
 | F-15 | `golden.test.ts` |
 | F-16, F-28 | `ground.test.ts` |
-| F-17, F-18 | `regressions.test.ts`, ten stored seeds |
+| F-17, F-18 | `regressions.test.ts`, 13 stored seeds |
 | F-19 | `overrun.test.ts`, 6 cases |
 | F-20 | `coupling.test.ts` / `suitability.test.ts` |
 | F-24, F-25, F-27, F-31 | `import-honesty.test.ts` |
@@ -50,7 +50,7 @@ Each of the three suites makes 500 random missions with settings far wider than 
 5. A mission without errors stays inside the usable battery, when a take-off point exists.
 6. Saving and loading changes nothing.
 
-So extreme settings may end in an error, but not in silence. The ten stored seeds are held to a stricter rule: no violation and no short leg at all, or exactly the named error for the two infeasible ones. The 240 missions with practical settings must never give a short leg or a wrong photo.
+So extreme settings may end in an error, but not in silence. The 13 stored seeds are held to a stricter rule: 11 must have no violation and no short leg at all, and the two infeasible ones must show exactly the named error. The 240 missions with practical settings must never give a short leg or a wrong photo.
 
 The first runs found F-18. Those seeds are stored in `fixtures/regression-seeds.json`.
 

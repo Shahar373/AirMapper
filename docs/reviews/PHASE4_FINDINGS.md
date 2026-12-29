@@ -238,7 +238,7 @@ Severity: HIGH can give a mission with wrong photos or an unsafe route without a
 | | |
 |---|---|
 | Files and lines | `core/planner.ts:448-471` |
-| Steps to reproduce | Random missions with the ten seeds in `fixtures/regression-seeds.json` |
+| Steps to reproduce | Random missions with the 13 seeds in `fixtures/regression-seeds.json` |
 | Expected | No leg below 0.6 m, no interval below the setting, gimbal settled |
 | Actual in v0.9.0 | 0.04-0.52 m legs, photos too close in time, gimbal turning on the spot, no settling next to a run-out |
 | Root cause | Clean-up of helper waypoints looked at distance only |

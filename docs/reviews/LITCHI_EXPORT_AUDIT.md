@@ -56,7 +56,7 @@ Litchi reports the mission as finished at the last waypoint. AirMapper assumes f
 
 ## What the user sees
 
-- The export window has four tabs: checks, preview of every waypoint, settings to make by hand, and capabilities. The last one starts with *Not yet confirmed in flight*: every behaviour that this file depends on, with the field test that would confirm it. An entry disappears only when that test is recorded as passed.
+- The export window has four tabs: checks, execution view of every waypoint, settings to make by hand, and capabilities. The last one starts with *Not yet confirmed in flight*: every behaviour that this file depends on, with the field test that would confirm it. An entry disappears only when that test is recorded as passed.
 - The notice "Based on documentation. Not verified in flight" is always at the top of that window.
 - Experimental methods carry an orange mark in the method list and a badge above the table of angles.
 - Export waits for the calculation, so a file never belongs to an older plan. With errors, the download stays closed until the user acknowledges them.
