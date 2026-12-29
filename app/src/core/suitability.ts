@@ -10,6 +10,8 @@ export type Need = { maxGsdCm: number; maxBlurPx: number };
 export const FACADE_INCIDENCE = 60, INCIDENCE_LIMITS = [30, 45, 60, 70] as const;
 /** Two centres closer than this, seen from the surface, count as one. Pairs between PAIR_MIN and PAIR_MAX are usable for matching. */
 export const SEPARATE_DEG = 2, PAIR_MIN = 5, PAIR_MAX = 40, MIN_CENTRES = 3, MIN_PAIRS = 2;
+/** Coarsest accepted pixel on a wall, relative to the ground pixel of the flight. See wallGsdLimit in coverage.ts. */
+export const WALL_GSD_RATIO = 3;
 export type Grade = { grade: 0 | 1 | 2; centres: number; pairs: number; angleDeg: number; baselineM: number; gsdCm: number | null };
 const rad = Math.PI / 180, dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 

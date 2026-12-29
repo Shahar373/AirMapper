@@ -159,7 +159,7 @@ const D: Record<string, Pair> = {
   'i-surface-missing': ['גובה מעל פני השטח דורש שכבת DSM שמכסה את האזור.', 'Height above the surface needs a DSM layer that covers the region.'],
   'i-corridor-needs-line': ['לאזור "{name}" אין קו מרכז. צייר אותו עם כלי הקו.', 'Region "{name}" has no centreline. Draw it with the line tool.'],
   'i-needs-building': ['התכנון של "{name}" דורש לפחות מבנה אחד עם גובה ידוע.', 'The plan for "{name}" needs at least one building with a known height.'],
-  'i-adaptive-share': ['תמונות אלכסוניות נבחרו לפי הצורך ב"{name}": {lines} קווים, {share}% מדגימות הקירות נראות מ-3 מיקומים לפחות (יעד {want}%).', 'Oblique photos were chosen by need in "{name}": {lines} lines, {share}% of the wall samples are seen from at least 3 positions (target {want}%).'],
+  'i-adaptive-share': ['תמונות אלכסוניות נבחרו לפי הצורך ב"{name}": {lines} קווים, {share}% מדגימות הקירות נראות היטב מ-3 מיקומים לפחות (יעד {want}%).', 'Oblique photos were chosen by need in "{name}": {lines} lines, {share}% of the wall samples are seen well from at least 3 positions (target {want}%).'],
   'i-mixed-path': ['חלק מהמשימה דורש עצירה בנקודות, ולכן כל המסלול מתוכנן בקווים ישרים. זמן הטיסה מתארך.', 'Part of the mission needs stops, so the whole route uses straight lines. This adds flight time.'],
   'i-hold-too-short': ['ב-{count} מקומות אין די זמן בין התמונות להחזיק, לסובב ולייצב את הגימבל. יש להקטין את המהירות או להגדיל את המרווח.', 'In {count} places there is not enough time between photos to hold, turn and settle the gimbal. Fly slower or increase the spacing.'],
   'i-terrain-waypoints': ['נוספו {count} נקודות ציון במעברים כדי לשמור מרחק מהקרקע בין הנקודות.', '{count} waypoints were added to transits to keep clearance above the ground between waypoints.'],

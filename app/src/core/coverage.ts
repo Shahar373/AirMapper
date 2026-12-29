@@ -7,7 +7,7 @@ import { inPoly, rad, type Frame, type Poly } from './geo.ts';
 import { toPoly } from './avoid.ts';
 import { elevation } from './elevation.ts';
 import { regionGround } from './heights.ts';
-import { FACADE_INCIDENCE, grade, summarise, type Suitability, type View } from './suitability.ts';
+import { FACADE_INCIDENCE, grade, summarise, type Suitability, type View, WALL_GSD_RATIO } from './suitability.ts';
 import { hidden, prisms, wallSamples, wallsOf, type Prism, type V3, type Wall } from './visibility.ts';
 
 /** One ground or roof sample. `gsdCm` is the best pixel size across the view; `angleDeg` the largest angle between two views. */
@@ -69,7 +69,7 @@ type ViewGroup = { at: V3; cams: (ReturnType<typeof cameraAxes>)[]; speed: numbe
 /** Wall samples seen within the incidence limit, with nothing entered in between. */
 function facadeCoverage(p: Project, cam: CameraProfile, buildings: Prism[], views: ViewGroup[], shaded: (s: V3, c: V3) => boolean, max: number): FacadeCoverage | null {
   if (!buildings.length) return null; const walls = buildings.flatMap(wallsOf), F0 = fPx(cam), Wx = cam.widthPx / 2 / F0, Hy = cam.heightPx / 2 / F0, cosLim = Math.cos(rad(WALL_INCIDENCE));
-  const need = { maxGsdCm: 2 * targetGsdCm(p), maxBlurPx: p.settings.maxBlurPx }, all: View[][] = [], cells = wallSamples(walls, 1.5, max).map(({ at, normal, wall }): WallCell => {
+  const need = { maxGsdCm: wallGsdLimit(p), maxBlurPx: p.settings.maxBlurPx }, all: View[][] = [], cells = wallSamples(walls, 1.5, max).map(({ at, normal, wall }): WallCell => {
     const c: WallCell = { at, wall, views: 0, gsdCm: null, hiddenViews: 0, grade: 0, centres: 0, angleDeg: 0 }, seen: View[] = []; all.push(seen);
     for (const v of views) {
       const dx = at[0] - v.at[0], dy = at[1] - v.at[1], dz = at[2] - v.at[2], front = -(dx * normal[0] + dy * normal[1]); if (front <= 0) continue; const L = Math.hypot(dx, dy, dz); if (L > 250 || front / L < cosLim) continue; let depth = 0;
@@ -84,6 +84,12 @@ function facadeCoverage(p: Project, cam: CameraProfile, buildings: Prism[], view
 
 /** Pixel size that the project asks for: on walls for a structure mission, on the ground otherwise. */
 export const targetGsdCm = (p: Project) => isStructure(p.settings.type) ? p.settings.facadeGsdCm : nadirGsd(CAMERAS[p.settings.camera], planHeight(p.settings)) * 100;
+/**
+ * Coarsest pixel accepted on a wall. A wall seen from a flight above the ground is far away and foreshortened: at an angle a from its normal the
+ * pixel on it is 2 / sin(2a) times the ground pixel, so never finer than twice. Three times still accepts the whole range up to 60 degrees.
+ * A structure mission flies in front of the wall and asks for a wall pixel directly, so twice the request is the limit there.
+ */
+export const wallGsdLimit = (p: Project) => (isStructure(p.settings.type) ? 2 : WALL_GSD_RATIO) * targetGsdCm(p);
 export type PassOverlap = { front: number; sideAdjacent: number; sideSameDirection: number; alternating: boolean; gsd: ReturnType<typeof gsdRange> };
 /** Overlap that a pass really has, from projected footprints. Same-direction overlap uses every second line on alternating oblique routes. */
 export function passOverlap(p: Project, q: PassInfo, h: number): PassOverlap | null {

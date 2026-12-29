@@ -15,6 +15,7 @@ import { isStructure, structurePlan, structureTargets } from './structures.ts';
 import { option, type Chain, type Item, type Line, type Option, type PassGeometry, type PassSpec, type PreparedPass } from './strokes.ts';
 import { hidden, prisms, wallSamples, wallsOf } from './visibility.ts';
 import { simulate } from './simulate.ts';
+import { FACADE_INCIDENCE, MIN_CENTRES, WALL_GSD_RATIO } from './suitability.ts';
 
 export const planHeight = (s: Settings) => s.planBy === 'gsd' ? heightForGsd(CAMERAS[s.camera], s.gsdCm / 100) : s.heightM;
 export const isGrid = (t: Settings['type']) => t !== 'manual';
@@ -181,13 +182,13 @@ function corridorPass(p: Project, f: Frame, job: Job, hp: HeightPlan): PreparedP
   return { target, type: 'corridor', s, spec, geo, lineSpacing: n > 1 ? spread / (n - 1) : 0, options, h: hp.h, hMin: hp.hMin, altM: hp.altM, band: hp.band, hardLo: hp.hardLo, minAltM: hp.minAltM };
 }
 /**
- * Oblique lines near buildings, chosen one after another. A line is added while it shows wall samples that fewer than three positions
- * have seen, best gain per metre first. It stops at the requested share. Ground coverage never depends on it: the nadir grid stays complete.
+ * Oblique lines near buildings, chosen one after another. A line is added while it shows wall samples that fewer than three positions have
+ * seen well, best gain per metre first. "Well" uses the limits of the suitability estimate: view angle and pixel size, not visibility alone. It stops at the requested share. Ground coverage never depends on it: the nadir grid stays complete.
  */
 function adaptivePass(p: Project, f: Frame, job: Job, specs: PassSpec[], hp: HeightPlan, nadir: PreparedPass): PreparedPass | null {
   const { s } = job, all = prisms(p, f).solids, own = all.filter(o => o.kind === 'building' && (s.targetId === null || s.targetId === o.id) && (o.poly.ring.some(q => inPoly(q, job.poly)))), samples = wallSamples(own.flatMap(wallsOf), 3, 1200); if (!samples.length) return null;
-  const cam = CAMERAS[s.camera], F0 = fPx(cam), Wx = cam.widthPx / 2 / F0, Hy = cam.heightPx / 2 / F0, seen = new Uint8Array(samples.length), NEED = 3;
-  const look = (q: XY, hdg: number, pitch: number): number[] => { const g = elevation(p, f).ground(q), z = hp.band ? g.zM + hp.h : hp.altM, A = cameraAxes(hdg, pitch), out: number[] = []; samples.forEach((w, i) => { const dx = w.at[0] - q[0], dy = w.at[1] - q[1], dz = w.at[2] - z, D = dx * A.f[0] + dy * A.f[1] + dz * A.f[2]; if (D <= 0 || D > 2.5 * hp.h || Math.abs(dx * A.r[0] + dy * A.r[1]) > Wx * D || Math.abs(dx * A.d[0] + dy * A.d[1] + dz * A.d[2]) > Hy * D) return; const L = Math.hypot(dx, dy, dz); if (-(dx * w.normal[0] + dy * w.normal[1]) / L < 0.34 || hidden(w.at, [q[0], q[1], z], all)) return; out.push(i); }); return out; };
+  const cam = CAMERAS[s.camera], F0 = fPx(cam), Wx = cam.widthPx / 2 / F0, Hy = cam.heightPx / 2 / F0, seen = new Uint8Array(samples.length), NEED = MIN_CENTRES, maxGsd = WALL_GSD_RATIO * nadirGsd(cam, hp.h) * 100;
+  const look = (q: XY, hdg: number, pitch: number): number[] => { const g = elevation(p, f).ground(q), z = hp.band ? g.zM + hp.h : hp.altM, A = cameraAxes(hdg, pitch), out: number[] = []; samples.forEach((w, i) => { const dx = w.at[0] - q[0], dy = w.at[1] - q[1], dz = w.at[2] - z, D = dx * A.f[0] + dy * A.f[1] + dz * A.f[2]; if (D <= 0 || D > 2.5 * hp.h || Math.abs(dx * A.r[0] + dy * A.r[1]) > Wx * D || Math.abs(dx * A.d[0] + dy * A.d[1] + dz * A.d[2]) > Hy * D) return; const L = Math.hypot(dx, dy, dz); const cos = -(dx * w.normal[0] + dy * w.normal[1]) / L; if (cos < Math.cos(rad(FACADE_INCIDENCE)) || D / F0 * 100 / cos > maxGsd || hidden(w.at, [q[0], q[1], z], all)) return; out.push(i); }); return out; };
   const photos = (l: Line): XY[] => { const L = dist(l.a, l.b), n = Math.max(1, Math.ceil(L / l.geo.photoSpacingM)), c = centreOffset(hp.h, l.pitch); return Array.from({ length: n + 1 }, (_, i): XY => { const t = (i * l.geo.photoSpacingM - (n * l.geo.photoSpacingM - L) / 2) / (L || 1); return [l.a[0] + (l.b[0] - l.a[0]) * t - c * Math.sin(rad(l.hdg)), l.a[1] + (l.b[1] - l.a[1]) * t - c * Math.cos(rad(l.hdg))]; }); };
   const add = (hits: number[][]) => { for (const h of hits) for (const i of h) if (seen[i]! < 250) seen[i]!++; };
   for (const it of nadir.options[0]!.items) if (it.kind === 'line') add(photos(it).map(q => look(q, it.hdg, it.pitch)));
