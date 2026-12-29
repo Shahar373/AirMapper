@@ -697,6 +697,9 @@ const D: Record<string, Pair> = {
   'ex-wait': ['אפשר לייצא רק אחרי שהחישוב מסתיים', 'Export is possible only after the calculation ends'],
   // Phase 4: pass checks
   'i-pass-infeasible': ['במעבר מעל "{name}" ההגדרות אינן מתאימות זו לזו: {check} הוא {value} והגבול הוא {limit}, במהירות {speed} מ׳/ש׳. אפשר להסיר את המהירות הידנית, להאט או להגדיל את הזמן בין התמונות.', 'On the pass over "{name}" the settings do not fit together: {check} is {value} and the limit is {limit}, at {speed} m/s. Remove the manual speed, fly slower, or change the interval.'],
+  // Phase 4: shorter method list
+  'types-more': ['עוד {n} שיטות: ניסיוניות ומבנים', '{n} more: experimental and structures'],
+  'types-less': ['הצגת השיטות הנפוצות בלבד', 'Show common methods only'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

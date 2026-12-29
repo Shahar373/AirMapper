@@ -1,6 +1,6 @@
 # Screenshots
 
-Taken from the packaged application by `app/scripts/screenshots.mjs`, opened through `file://`. The map is plain blue because the examples lie in open sea on purpose.
+Taken from the packaged application by `app/scripts/screenshots.mjs`, opened through `file://`. Most pictures show the synthetic demo projects. Their picture, terrain and buildings are drawn by `app/scripts/demo.ts` and marked SYNTHETIC DEMO; no real site is shown. The simple examples lie in open sea on purpose, so their map is plain blue. The PNG files use 256 colours to keep the repository small.
 
 - [01-main-map](01-main-map.png)
 - [02-hebrew-ui](02-hebrew-ui.png)

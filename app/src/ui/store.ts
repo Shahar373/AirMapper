@@ -9,7 +9,7 @@ import type { Lang } from '../i18n.ts';
 export type Tool = 'select' | 'polygon' | 'rectangle' | 'circle' | 'line' | 'waypoint' | 'poi' | 'takeoff' | 'building' | 'exclusion' | 'distance' | 'area';
 export type DrawKind = AreaKind | 'hole';
 export type Basemap = 'streets' | 'light' | 'dark' | 'satellite' | 'custom' | 'none';
-export type Prefs = { lang: Lang; theme: 'dark' | 'light'; basemap: Basemap; customUrl: string; customAttr: string; footprints: boolean; /** Analysis layers that are switched on. */ cells: string[]; profile: boolean; photos: boolean; numbers: boolean; returns: boolean; missionOpen: boolean; inspectorOpen: boolean; view: { center: [number, number]; zoom: number } | null };
+export type Prefs = { lang: Lang; theme: 'dark' | 'light'; basemap: Basemap; customUrl: string; customAttr: string; footprints: boolean; /** Analysis layers that are switched on. */ cells: string[]; profile: boolean; photos: boolean; numbers: boolean; returns: boolean; missionOpen: boolean; inspectorOpen: boolean; /** Show experimental and structure strategies too. */ moreTypes: boolean; view: { center: [number, number]; zoom: number } | null };
 export type Selection = { kind: 'none' } | { kind: 'waypoints' } | { kind: 'area'; id: string } | { kind: 'poi'; id: string } | { kind: 'takeoff' };
 export type Tab = 'objects' | 'waypoints' | 'analysis' | 'layers' | 'issues';
 
@@ -28,7 +28,7 @@ export const state = {
   busy: false, fresh: false, stopped: false, stage: null as Stage | null, since: 0, failure: '',
   selection: { kind: 'none' } as Selection, wps: new Set<string>(), anchor: -1,
   tool: 'select' as Tool, drawKind: 'region' as DrawKind, draft: [] as LL[], cursor: null as LL | null, tab: 'objects' as Tab,
-  prefs: read<Prefs>('prefs', { lang: 'he', theme: 'dark', basemap: 'streets', customUrl: '', customAttr: '', footprints: false, cells: [], profile: false, photos: true, numbers: true, returns: false, missionOpen: true, inspectorOpen: true, view: null }),
+  prefs: read<Prefs>('prefs', { lang: 'he', theme: 'dark', basemap: 'streets', customUrl: '', customAttr: '', footprints: false, cells: [], profile: false, photos: true, numbers: true, returns: false, missionOpen: true, inspectorOpen: innerWidth >= 1000, moreTypes: false, view: null }),
 };
 type Listener = () => void;
 const listeners: Listener[] = [];

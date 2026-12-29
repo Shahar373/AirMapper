@@ -227,18 +227,20 @@ function sequence(passes: PreparedPass[][], rank: number[], home: XY | null): { 
   return best;
 }
 
+/** Flight on the line behind the last photo: until it has been read out, and long enough for a leg that Litchi accepts. */
+const overrun = (n: number, d: number, speed: number, s: Settings) => Math.max(Math.min(1, 0.3 * d), Math.min(MIN_LEG_M, 0.6 * d), Math.min(THROUGH * d, speed * exposureWindow(s)), n === 0 ? MIN_LEG_M : Math.min(MIN_LEG_M - n * d, THROUGH * d));
 type Run = { start: XY; n: number; d: number; dir: XY; needM: number };
 /** Turns one target line into photo runs: shifts oblique lines back so image centres fall on the target, then removes blocked parts. */
 function makeRuns(pp: PreparedPass, l: Line, bs: Barrier[]): { runs: Run[]; lostM: number } {
   const c = l.shift ? centreOffset((pp.h + pp.hMin) / 2, l.pitch) : 0, shift: XY = [-c * Math.sin(rad(l.hdg)), -c * Math.cos(rad(l.hdg))], p: XY = [l.a[0] + shift[0], l.a[1] + shift[1]], q: XY = [l.b[0] + shift[0], l.b[1] + shift[1]];
   const dir: XY = [Math.sin(rad(l.course)), Math.cos(rad(l.course))], at = (o: XY, t: number): XY => [o[0] + dir[0] * t, o[1] + dir[1] * t], d = l.geo.photoSpacingM, L = dist(p, q);
-  const n = Math.ceil(L / d - 1e-6), ext = (n * d - L) / 2, S = at(p, -ext), E = at(S, n * d);
-  if (!blocked(at(S, -0.5), at(E, 1.5), bs)) return { runs: [{ start: S, n, d, dir, needM: L }], lostM: 0 };
+  const n = Math.ceil(L / d - 1e-6), ext = (n * d - L) / 2, S = at(p, -ext), E = at(S, n * d), tail = Math.max(1, overrun(n, d, l.geo.speed, pp.s));
+  if (!blocked(at(S, -0.5), at(E, tail + 0.1), bs)) return { runs: [{ start: S, n, d, dir, needM: L }], lostM: 0 };
   let free: Interval[] = [[0, L]];
   for (const b of bs) free = free.flatMap(([a, z]) => { const A = at(p, a), Z = at(p, z), cut = z - a < 1e-6 ? [] : insideParts(A, Z, b.zone); let t = 0; const out: Interval[] = []; for (const [x, y] of [...cut, [1, 1] as Interval]) { if (x - t > 1e-9) out.push([a + t * (z - a), a + x * (z - a)]); t = y; } return out; });
   const runs: Run[] = [];
   for (const [a, z] of free) {
-    const len = z - a - 2; if (len < 0) continue;           // keep 1 m from the barrier at both ends, for the overrun
+    const len = z - a - 1 - tail; if (len < 0) continue;    // room before the first photo, and for the way behind the last one
     const k = Math.floor(len / d + 1e-9), s0 = at(p, a + 1 + (len - k * d) / 2);
     runs.push({ start: s0, n: k, d, dir, needM: 0 });
   }
@@ -366,7 +368,7 @@ function build(p: Project, f: Frame, b: number, opt: GenerateOptions): GenerateR
           let ks: Knot[] = o.knots; if (pass.hardLo) ks = lift(ks, t => pass.band!(at(r.start, t))?.lo ?? -Infinity, e.stepM); return ks.map(x => ({ m: Math.round(x.t / r.d), z: Number.isFinite(x.z) ? Math.round(x.z * 10) / 10 : pass.altM }));
         };
         let ks = fit(); if ((ks.length - 2) * SPLIT_M > r.n * r.d - r.needM + 1e-9 && ks.length > 2) { r = { ...r, start: at(r.start, -r.d / 2), n: r.n + 1 }; ks = fit(); }
-        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = Math.max(Math.min(1, 0.3 * r.d), Math.min(MIN_LEG_M, 0.6 * r.d), Math.min(THROUGH * r.d, l.geo.speed * exposureWindow(ps)), r.n === 0 ? MIN_LEG_M : Math.min(MIN_LEG_M - r.n * r.d, THROUGH * r.d)), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
+        const heading = { mode: 'fixed' as const, deg: l.hdg }, common = { heading, passId: pid, speed: l.geo.speed, pitch: { mode: 'fixed' as const, deg: l.pitch } }, over = overrun(r.n, r.d, l.geo.speed, ps), ts: number[] = [0]; for (let j = 1; j < ks.length - 1; j++) ts.push(ts[j - 1]! + (ks[j]!.m - ks[j - 1]!.m) * r.d - SPLIT_M);
         const lastJ = ks.length - 2;
         const tEnd = ts[lastJ]! + (r.n - ks[lastJ]!.m) * r.d, end = at(r.start, tEnd), z0 = note(ks[0]!.z), z1 = note(ks[ks.length - 1]!.z), earlier = wps[wps.length - 1]?.pitch, turns = earlier?.mode === 'fixed' && earlier.deg !== l.pitch, rest = turns && ps.patternMode === 'hold' && ps.gimbalSettleS ? Math.max(GIMBAL_LEG_M, l.geo.speed * ps.gimbalSettleS) : turns && dist(pos[pos.length - 1]!, r.start) < GIMBAL_LEG_M ? GIMBAL_LEG_M : 0, a = approach(r.start, r.dir, ps.turnM, rest, bs), z = at(end, over + ps.turnM);
         const outOk = ps.turnM > 0 && !blocked(end, z, bs);

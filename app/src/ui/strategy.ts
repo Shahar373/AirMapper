@@ -13,7 +13,7 @@ import { h, icon } from './dom.ts';
 import { button, fact, numberField, section, segmented, selectField, textField, toggle } from './fields.ts';
 import { dialog } from './dialogs.ts';
 import { toast } from './toast.ts';
-import { patchSettings, state, update } from './store.ts';
+import { patchSettings, setPrefs, state, update } from './store.ts';
 
 const s = () => state.project.settings;
 type NumKey = { [K in keyof Settings]: Settings[K] extends number | null ? K : never }[keyof Settings];
@@ -28,7 +28,9 @@ export function currentEvidence(i: StrategyInfo, x = s()): EvidenceResult {
 }
 export function strategyPicker(pick: (k: MissionType) => void) {
   const x = s(), one = (k: MissionType) => h('button.type', { type: 'button', key: 'type-' + k, 'aria-pressed': String(x.type === k), onClick: () => { if (x.type !== k) pick(k); } }, icon('t-' + k, 22), h('span', {}, t('type-' + k)), k !== 'manual' && currentEvidence(STRATEGIES.find(i => i.type === k)!).state === 'experimental' && h('i.exp', { title: t('st-experimental'), 'aria-label': t('st-experimental') }));
-  return [(['map', 'smart', 'structure'] as const).map(g => h('div.type-group', { key: 'tg-' + g }, h('h4', {}, t('tg-' + g)), h('div.types', {}, STRATEGIES.filter(i => i.group === g).map(i => one(i.type)), g === 'map' && one('manual')))), h('p.help', {}, t('about-' + x.type)), x.type !== 'manual' && h('p.help', {}, evidenceBadge(currentEvidence(STRATEGIES.find(i => i.type === x.type)!)), ' ', t('ev-' + currentEvidence(STRATEGIES.find(i => i.type === x.type)!).reason)), h('div.actions', {}, button(t('mx-title'), matrixDialog, { key: 'matrix' }))];
+  // The first view holds what a normal mission needs. Experimental patterns, and structure flights while no building is drawn, are one click away.
+  const building = state.project.areas.some(a => a.kind === 'building'), extra = (i: StrategyInfo) => i.type !== x.type && (i.group === 'structure' ? !building : i.continuous === 'legstart'), all = state.prefs.moreTypes, hiddenN = STRATEGIES.filter(extra).length;
+  return [(['map', 'smart', 'structure'] as const).map(g => { const l = STRATEGIES.filter(i => i.group === g && (all || !extra(i))); return l.length > 0 && h('div.type-group', { key: 'tg-' + g }, h('h4', {}, t('tg-' + g)), h('div.types', {}, l.map(i => one(i.type)), g === 'map' && one('manual'))); }), hiddenN > 0 && button(all ? t('types-less') : t('types-more', { n: hiddenN }), () => setPrefs({ moreTypes: !all }), { key: 'more-types', kind: 'small' }), h('p.help', {}, t('about-' + x.type)), x.type !== 'manual' && h('p.help', {}, evidenceBadge(currentEvidence(STRATEGIES.find(i => i.type === x.type)!)), ' ', t('ev-' + currentEvidence(STRATEGIES.find(i => i.type === x.type)!).reason)), h('div.actions', {}, button(t('mx-title'), matrixDialog, { key: 'matrix' }))];
 }
 /** Pitch and pattern settings of the grid strategies. */
 export function patternFields() {
