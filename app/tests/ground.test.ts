@@ -49,3 +49,7 @@ test('narrow corridor with sharp corners: photos on the axis, no silent loss', (
   const line: XY[] = [[0, 0], [90, 0], [20, 25], [120, 40]], p = project({ type: 'corridor', heightM: 40 }, []); const ring: XY[] = [[0, -6], [95, -6], [40, 20], [122, 34], [118, 46], [10, 30], [60, 6], [0, 6]]; p.areas = [{ ...area('region', ring), corridor: { line: line.map(F.ll), widthM: 12, widths: null } } as Area]; const r = fly(p); assert.ok(r.a.coverage!.share1 > 0.99, String(r.a.coverage!.share1)); assert.deepEqual(errors(r.a), []);
 });
 test('crossing between two regions respects a zone between them', () => { const r = fly(project({ type: 'nadir', heightM: 40 }, [area('region', rect(0, 0, 60, 60), [], 'a' as 'region'), area('region', rect(140, 0, 200, 60), [], 'b' as 'region'), area('nofly', rect(85, -60, 115, 120))])); assert.deepEqual(errors(r.a), []); assert.equal(new Set(r.a.overlaps.map(o => o.pass.regionId)).size, 2); });
+test('a surface model with a gap: the length without a clearance check is reported', () => {
+  const dsm = (gap: boolean) => ({ ...terrain((x) => gap && x > 60 && x < 90 ? NaN : 5), role: 'surface' as const, kind: 'DSM' as const }), codes = (gap: boolean) => fly(make(() => 0, {}, R, [dsm(gap)])).a.issues.filter(i => i.code === 'surface-unknown');
+  assert.equal(codes(false).length, 0); const i = codes(true)[0]!; assert.equal(i.severity, 'warning'); assert.ok(Number(i.params!.length) > 50, String(i.params!.length));
+});

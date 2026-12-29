@@ -16,3 +16,9 @@ test('an entry corner between two corners is refused', () => { assert.equal(chec
 test('a mission that lies completely at the take-off height is an export error', () => {
   const run = (h: number) => { const m = csv('latitude,longitude,altitude(m),speed(m/s)', `32.2,34.4,${h},5`, `32.2001,34.4,${h},5`).mission, p = { ...newProject('x'), mission: m }; return compileLitchi(p, m, projectFrame(p)).issues.some(i => i.code === 'lt-ground' && i.severity === 'error'); }; assert.ok(run(0)); assert.ok(!run(30));
 });
+
+test('evidence: a test with stops never verifies photos while flying', () => {
+  const pass = (...l: string[]) => l.map(k => ({ id: k, test: k, date: '2027-01-02', result: 'pass' as const, appVersion: '', firmware: '', note: '' }));
+  assert.equal(evidenceFor('line', '12MP', false, pass('T01')).state, 'documented'); assert.equal(evidenceFor('chain', '12MP', false, pass('T01', 'T08')).state, 'experimental');
+  assert.equal(evidenceFor('line', '12MP', false, pass('T01', 'T05')).state, 'verified'); assert.equal(evidenceFor('stop', '12MP', false, pass('T01', 'T05')).state, 'documented');
+});

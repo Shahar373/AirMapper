@@ -53,11 +53,13 @@ export type HeightCheck = {
   /** Legs that exceed the limit between two waypoints that respect it. */
   legsAbove: number[]; worstLegAglM: number;
   /** Inside the limit, but not by more than the stated uncertainty. */
-  marginal: number[]; low: number[]; collision: number[]; surfaceLow: number[]; minClearanceM: number | null; unknownM: number; lengthM: number; minAglM: number | null; maxAglM: number | null;
+  marginal: number[]; low: number[]; collision: number[]; surfaceLow: number[]; minClearanceM: number | null; unknownM: number;
+  /** Length of the route without a surface height although a surface model is loaded: its clearance is not checked there. */
+  noSurfaceM: number; lengthM: number; minAglM: number | null; maxAglM: number | null;
 };
 /** Local height checks at every waypoint and along every leg. Each point is compared with the ground below that point. */
 export function checkHeights(p: Project, m: Mission, f: Frame, legs = legHeights(p, m, f)): HeightCheck {
-  const s = p.settings, limit = s.maxHeightM, e = elevation(p, f), out: HeightCheck = { above: [], worstAglM: 0, maybeAbove: [], legsAbove: [], worstLegAglM: 0, marginal: [], low: [], collision: [], surfaceLow: [], minClearanceM: null, unknownM: 0, lengthM: 0, minAglM: null, maxAglM: null };
+  const s = p.settings, limit = s.maxHeightM, e = elevation(p, f), out: HeightCheck = { above: [], worstAglM: 0, maybeAbove: [], legsAbove: [], worstLegAglM: 0, marginal: [], low: [], collision: [], surfaceLow: [], minClearanceM: null, unknownM: 0, noSurfaceM: 0, lengthM: 0, minAglM: null, maxAglM: null };
   m.waypoints.forEach((w, i) => {
     const g = e.ground(f.xy(w.at)), agl = w.heightM - g.zM;
     if (agl > limit + 1e-6) { if (g.known || !e.any) { out.above.push(i); out.worstAglM = Math.max(out.worstAglM, agl); } else out.maybeAbove.push(i); }
@@ -68,7 +70,7 @@ export function checkHeights(p: Project, m: Mission, f: Frame, legs = legHeights
   for (const l of legs) {
     let over = 0, hit = false, close = false; const k = Math.max(0, l.from);
     l.samples.forEach((x, i) => {
-      const agl = x.altM - x.ground.zM, part = i ? x.d - l.samples[i - 1]!.d : 0; out.lengthM += part; if (!x.ground.known) out.unknownM += part;
+      const agl = x.altM - x.ground.zM, part = i ? x.d - l.samples[i - 1]!.d : 0; out.lengthM += part; if (!x.ground.known) out.unknownM += part; if (e.hasSurface && x.surfaceM === null) out.noSurfaceM += part;
       if (x.ground.known) { out.minAglM = Math.min(out.minAglM ?? Infinity, agl); out.maxAglM = Math.max(out.maxAglM ?? -Infinity, agl); over = Math.max(over, agl - limit); if (agl <= (x.ground.uncertaintyM ?? 0) + s.horizontalUncertaintyM) hit = true; }
       if (x.surfaceM !== null) { const c = x.altM - x.surfaceM; out.minClearanceM = Math.min(out.minClearanceM ?? Infinity, c); if (c < s.obstacleMarginM) close = true; }
     });

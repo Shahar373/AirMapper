@@ -1,6 +1,6 @@
 # Advanced mapping
 
-How AirMapper 0.9 plans, what each strategy is for, and what its numbers mean. All results are calculations. Nothing here was flown.
+How AirMapper 1.0 plans, what each strategy is for, and what its numbers mean. All results are calculations. Nothing here was flown.
 
 ## Rules that every strategy follows
 
@@ -15,8 +15,9 @@ How AirMapper 0.9 plans, what each strategy is for, and what its numbers mean. A
 | Goal | Start with | Why |
 |---|---|---|
 | Orthophoto, open land | Nadir Grid | Least energy for full ground coverage |
-| Site with entered buildings, one battery | Adaptive hybrid | Vertical grid stays complete; oblique lines are added only while they show wall samples with fewer than three views |
-| Site with buildings of unknown shape | Sparse Cross Oblique or Double Grid | Do not depend on building data |
+| 3D model with walls | Double Grid, second angle -45 to -60, 60% to 70% side overlap | Reached the strict wall target with the least energy on 4 of 5 sites of the [final study](../research/SMART3D_FINAL_STUDY.md). Needs no building data. The default of -75 shows less of the walls |
+| Map first, few buildings | Adaptive hybrid | Vertical grid stays complete; oblique lines are added only while they give walls that are not yet *suitable* |
+| Walls matter somewhat, least energy | Fixed Oblique with 80% side overlap | Cheapest for "walls partly suitable". With the default side overlap its equal views overlap too little to hold together safely |
 | One building | Polygon orbit or Structure hybrid | Constant distance from every wall |
 | Selected walls | Facade | Only the walls that matter |
 | Road, stream, fence | Corridor | Lines parallel to the axis |
@@ -33,10 +34,15 @@ How AirMapper 0.9 plans, what each strategy is for, and what its numbers mean. A
 
 Below the table: time between photos, motion blur (movement of the aircraft plus rotation of the gimbal), rolling shutter skew, required gimbal rate, and the distance flown during the assumed trigger delay of 0.3 s.
 
+## Seen is not the same as suitable
+
+"Seen from 3 positions" counts views up to 70 degrees from the wall normal. A plain nadir grid reaches 87% of the walls that way and still gives a poor wall. **Suitable** needs three separate camera centres, ray angles that can be matched, at most 60 degrees, a pixel of at most three times the ground pixel, and blur within the limit. Both numbers are geometry. Neither promises a WebODM result.
+
 ## Alternating pitch: the main finding
 
 - The CSV can hold it. The export is compared with the plan photo by photo.
-- When the gimbal turns during the photos, its rotation adds blur in pixels. This, not only the 3 s photo interval, limits the speed. A pattern therefore does not automatically save battery. Use **Compare alternatives** for the site at hand.
+- *Alternating pitch* is not one thing. **Rotating during exposure** adds blur, so the flight slows down. **Move, then hold** has no such blur and costs three waypoints for each photo. **Alternating lines** change the angle only in turns and use documented functions. **Stop and capture** needs the most energy.
+- On the reference site they need 12.8, 11.3, 10.3 and 22.1 Wh, against 12.3 Wh for the double grid. Differences below 10% are a tie in this model, and the plans do not give the same wall quality. At equal quality, move then hold was never within 10% of the cheapest plan. There is no energy reason to depend on it before T04 to T06.
 - Each angle has its own spacing. A 2:1 pattern gives the oblique photos three times the distance between vertical-only photos. AirMapper tightens the spacing until every angle reaches its required overlap.
 - It stays experimental until T04, T05 and T06 pass on this aircraft.
 
@@ -65,7 +71,7 @@ No Capture, No Fly and Obstacle stay different things: no photos, no flight at a
 | Angular diversity | Largest angle between two views | |
 | Oblique | Number of oblique views | |
 | Occlusion | Share of views blocked by terrain or entered objects | Trees and objects that were not entered |
-| Facade | Share of each wall seen from 3 positions within the incidence limit | Windows, balconies |
+| Facade | Share of each wall seen from 3 positions within the incidence limit. The suitable share is listed below the legend | Windows, balconies |
 | Clearance | Lowest height above the surface model, or above ground, per leg | Wires, new buildings |
 | Shadow | Shadow on level ground at the chosen time | Clouds, terrain shape |
 

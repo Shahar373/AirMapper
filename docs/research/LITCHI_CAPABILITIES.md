@@ -90,6 +90,25 @@ The Phase 1 example, for one site at 3 s:
 
 While the camera interval limits speed, *N* photos need at least *N* x interval seconds. Interleaving two angles on one line halves the distance, but the aircraft must fly at half the speed. The reference model gives 14.1 min interleaved and 14.5 min as two fixed-pitch passes, for the same 224 photos. See `SMART3D_RESEARCH.md`.
 
+## How large can a mission be?
+
+Checked in December 2026 for F-08. **No source gives a measured, reliable mission size for the Mavic Air 2 with Litchi. It stays UNKNOWN**, and AirMapper invents no limit of its own.
+
+| Statement | Applies to | Source |
+|---|---|---|
+| Up to 10,000 waypoints, before 99 | This app | LIT-2 |
+| Fixed: the photo interval ended after the 99th waypoint; a too short interval became irregular (4.26.0) | This app, aircraft flown by DJI Fly | LIT-2 |
+| Fixed: more than 60 waypoints caused lag (older entry) | This app | LIT-2 |
+| The waypoint count shows in brackets how many points are really sent | This app | LIT-2 |
+| Crash with more than 70 waypoints | Another app and controller (RC 2) | LIT-9 |
+| The onboard limit of a Mavic 2 Pro is 99 | Onboard missions, not this aircraft | LIT-9 |
+| Single waypoints without their photo | Other aircraft or not stated | LIT-9 |
+| Close waypoints leave no time to turn heading and gimbal | Mini 5 Pro with DJI Fly | LIT-9 |
+| 1 s interval gave no photos; about 1.5 s real minimum | Inspire 1; Mavic 2 Pro | LIT-9 |
+| Virtual Stick needs an active radio link | Mini 1, Air 2, Mini 2 | LIT-9 |
+
+What AirMapper does with this: it shows waypoints, legs shorter than 1 s, interval restarts and gimbal moves, with *documented* or *heuristic* next to each reason. Only 10,000 waypoints blocks an export. T05 and T06 should be flown before any mission with hundreds of short legs.
+
 ## Mission Hub and import
 
 - **The Legacy Mission Hub closes on January 1, 2027** (LIT-3). AirMapper targets the new Litchi Hub at `hub.flylitchi.com`.

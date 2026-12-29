@@ -88,6 +88,7 @@ export function missionIssues(p: Project, m: Mission, f: Frame, o: { predicted: 
   if (h.surfaceLow.length) add('surface-clearance', 'error', { count: h.surfaceLow.length, clearance: r1(h.minClearanceM!), margin: s.obstacleMarginM }, h.surfaceLow);
   if (h.low.length) add('waypoint-low', 'warning', { count: h.low.length }, h.low);
   if (e.any && h.unknownM > 1) add('ground-unknown', 'warning', { length: Math.round(h.unknownM), percent: Math.round(h.unknownM / Math.max(1, h.lengthM) * 100) });
+  if (h.noSurfaceM > 1) add('surface-unknown', 'warning', { length: Math.round(h.noSurfaceM), percent: Math.max(1, Math.round(h.noSurfaceM / Math.max(1, h.lengthM) * 100)) });
   if (s.maxRelativeM !== null) { const at = w.flatMap((x, i) => x.heightM > s.maxRelativeM! + 1e-6 ? [i] : []); if (at.length) add('relative-above-limit', 'error', { max: s.maxRelativeM, count: at.length }, at); }
   if (s.maxAmslM !== null) {
     const g = p.takeoff?.ground, l = p.terrain.find(x => x.reference === 'orthometric' && terrainReference(p, x).from === 'layer'), z = g && g.valueM !== null && g.reference === 'orthometric' ? g.valueM : l ? terrainReference(p, l).zM : null;

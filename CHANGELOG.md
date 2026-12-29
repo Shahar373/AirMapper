@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.0-RC1: Phase 4, Engineering Validation and Hardening
+
+Release candidate. Nothing has been flown. Every correction with cause and evidence: `docs/reviews/PHASE4_FINDINGS.md`.
+
+### Corrected
+- F-07: spacing, speed, interval, blur and gimbal limits are solved together and checked again in the finished route.
+- F-09: visibility of a wall and suitability for reconstruction are separate.
+- F-11: calibration flights count by how similar they are to the mission.
+- Hold mode leaves time to settle. Lines are judged with their own speed. Terrain splits keep the interval.
+- The exporter checks rounded values. Lost overlap from a manual speed is an error.
+- Relief from all terrain layers. Gaps in the surface model are reported.
+- Lines cut by a barrier end outside its clearance. No legs too short for Litchi and no photos too close in time where legs join.
+- CSV import reports a missing POI, a rotation direction and a missing height column.
+- Cancelled imports stay cancelled, and stale results never replace new ones.
+- Adaptive hybrid aims at walls that are photographed well.
+
+### Added
+- F-08: execution complexity, with the basis of every reason.
+- F-10: calculation in the background with progress and stop.
+- Pass table explains the speed. Export lists what is not confirmed in flight.
+- Three demo projects, a Hebrew field guide with forms, an import checklist.
+- Final Smart 3D study, golden CSV files, 1,500 stress missions, recorded failures as regression seeds.
+
+### Changed
+- The method list starts with the common methods.
+- F-06: the wording about alternating pitch, see the correction under 0.9.0.
+
 ## 0.9.0: Phase 3, Advanced Mapping and Optimization
 
 ### Corrected after the review of v0.5
@@ -27,6 +54,7 @@
 
 ### Result of the strategy study
 - In the model, alternating pitch in one pass does not save energy, because the blur from the turning gimbal limits speed. See section 5 of `docs/research/STRATEGY_STUDY.md`.
+- **Correction in 1.0.0-RC1 (F-06):** this is true only when the gimbal turns *during* the exposure. Move then hold needs slightly less energy than a double grid, within the uncertainty of the model. Alternating lines need less, with a different result. See `docs/research/SMART3D_FINAL_STUDY.md`.
 
 ## 0.5.0: Phase 2, Core Application
 

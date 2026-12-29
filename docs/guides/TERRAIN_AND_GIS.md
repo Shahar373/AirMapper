@@ -47,6 +47,24 @@ With following, waypoints are added where a straight leg would leave the band, d
 
 In Litchi, keep *Above Ground* off. The heights are already corrected.
 
+## What stays unresolved about clearance
+
+AirMapper compares the route with what was entered. It can prove a conflict. **It can never prove that the way is free.**
+
+| Open question | What the app does | What the pilot must do |
+|---|---|---|
+| Wires, masts, cranes, trees and buildings that nobody entered | Nothing: they are unknown | Walk the route |
+| No DSM, only a DTM | Checks height above ground only | Treat clearance as unknown |
+| Holes in the DSM | Warns with the length without a check. The lowest clearance covers only the rest | As above |
+| Objects smaller than a cell (30 m online, or 1/512 of an imported file) | Takes the highest of the four cells around a point, but the model may have smoothed the object | Enter it as an obstacle |
+| Age of the model | Shows the date when the file has one | Compare with the site |
+| Stated uncertainty of the DSM | Added to the surface height. Unknown uncertainty is **not** replaced by a guess | Raise the margin |
+| Barometric drift, GNSS error, wind drift | One constant horizontal uncertainty (1.5 m); no vertical one for the aircraft | Keep a margin of at least 10 m |
+| The curve that Litchi really flies | Checks the whole corner triangle plus the horizontal uncertainty | Watch the first corner; T08 |
+| Emergency return | Checks a straight way home at the entered height against known objects | Set the return height above everything |
+
+Planning at exactly the height limit over terrain can give a waypoint slightly above it, for example 50.1 m, because the run-in lies outside the region. This is an explicit error. Lower the planned height by a metre.
+
 ## Elevation profile
 
 The profile button opens a chart of altitude, ground, surface, buildings, the height limit and waypoints along the route. Unknown ground is hatched. The table view has the same numbers.

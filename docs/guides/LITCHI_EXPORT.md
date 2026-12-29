@@ -1,5 +1,7 @@
 # Litchi export guide
 
+For a first import without a flight, use the [Hebrew checklist](../field-tests/LITCHI_IMPORT_CHECKLIST_HE.md). The full table of behaviours is in the [export audit](../reviews/LITCHI_EXPORT_AUDIT.md).
+
 The AirMapper project file is the master copy. The CSV is an execution copy and holds less.
 
 ## Steps
@@ -27,9 +29,13 @@ The AirMapper project file is the master copy. The CSV is an execution copy and 
 
 ## What the exporter checks
 
-- The file is read back and the photos are predicted from the file. Missing or extra photos are an error.
+- The rounded numbers of the file are checked, not the plan behind them. The photos are predicted from the file. Missing or extra photos are an error.
 - Unsupported behaviour is reported, never dropped: actions in Curved Turns, more than 15 actions, stays over 32 s, legs outside 0.6-1999 m, 48 MP intervals.
 - Notes for heights from terrain, gimbal schedules, and heading that turns along an orbit.
+
+## What an import reports
+
+A CSV holds less than a project, and AirMapper keeps less than some CSV files contain. The import report names: unknown columns (kept), unknown actions, gimbal aimed at a missing POI, a rotation direction, both intervals at once, a missing height column (an error), and a file with only positions and heights, as Litchi Hub exports.
 
 ## Not known until a flight
 

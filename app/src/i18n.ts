@@ -707,6 +707,8 @@ const D: Record<string, Pair> = {
   'ft-date-bad': ['יש להזין תאריך בצורה YYYY-MM-DD', 'Enter the date as YYYY-MM-DD'],
   // Phase 4: mission at take-off height
   'i-lt-ground': ['כל נקודות הציון בגובה נקודת ההמראה. יש להזין גובה.', 'All waypoints are at the height of the take-off point. Enter heights.'],
+  // Phase 4: gaps of the surface model
+  'i-surface-unknown': ['ב-{length} מ׳ מהמסלול ({percent}%) אין נתוני DSM, ולכן המרווח מעל עצים ומבנים לא נבדק שם.', 'The surface model has no data on {length} m of the route ({percent}%), so clearance above trees and buildings is not checked there.'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;

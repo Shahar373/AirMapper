@@ -1,39 +1,31 @@
-# Test results of v0.9.0
+# Test results of v1.0.0-RC1
 
 All results are software tests. **No aircraft test and no import into Litchi has been done.**
 
 | Suite | Result | Where |
 |---|---|---|
 | Reference models and CSV fixtures of Phase 1 | 36 of 36 | Node 22 |
-| Engine, file format, Litchi translation, raster, sun, languages | 166 of 166 | Node 22 |
-| Extracted ZIP opened through `file://`, from a folder with a Hebrew name and a space | 41 of 41 | Linux, Chromium 159 |
+| Engine, file format, Litchi translation, raster, sun, languages, stress | 246 of 246 | Node 22 |
+| Extracted ZIP opened through `file://`, from a folder with a Hebrew name and a space | 45 of 45 | Linux, Chromium 159 |
 | The same on Windows Server, Chrome and Edge | See `PROJECT_STATE.md` in the repository | GitHub Actions |
-
-The tests of v0.5 are kept, with these changes, all caused by behaviour that was changed on purpose:
-
-- The test of the single calibration factor, in the engine and in the browser, was replaced by tests of the flight list (F-05).
-- The test for newer project files uses format 3, because format 2 is now the current one.
-- The hole test accepts notices of level *info*, because corner adjustments are now reported (F-03). Warnings and errors still fail it.
-- Browser tests that need a verdict now set a take-off point (F-01).
-
-## What the required areas are covered by
 
 | Area | Tests |
 |---|---|
 | Findings F-01 to F-05 | `review.test.ts` (17), two browser tests |
-| Terrain with missing cells, datums, height limits, ground between waypoints | `advanced.test.ts`, `review.test.ts`, `raster.test.ts` |
-| Curved turns, emergency return | `review.test.ts` |
-| Per-angle overlap and asymmetric patterns, 8 combinations | `advanced.test.ts` |
-| Mixed regions, facades, occlusion, corridors, splitting | `advanced.test.ts`, browser |
-| Sun position | `sun.test.ts` |
-| GeoTIFF, including large and damaged files | `raster.test.ts`, browser |
-| Migration from v0.5 | `advanced.test.ts`, browser |
-| Litchi limits | `planner.test.ts`, `advanced.test.ts` |
-| 240 random missions with a fixed seed | `random.test.ts`: no crash, a reason for every missing mission, a CSV without short legs or missing photos, no leg through a No Fly area |
+| Spacing, speed, interval, blur, gimbal together (F-07, F-12) | `coupling.test.ts` (13), stress suites |
+| Wall suitability (F-09), complexity (F-08), calibration (F-11) | `suitability.test.ts` (8), `complexity.test.ts` (2), `calibration.test.ts` (5) |
+| Calculation in the background (F-10) | Browser: stop, stale results, save while calculating |
+| Terrain, surface gaps, height limits, relief | `ground.test.ts` (15), `advanced.test.ts` (48), `raster.test.ts` (9) |
+| Barriers and fast lines | `overrun.test.ts` (6) |
+| Litchi file | `golden.test.ts` (6, four exact files), `io.test.ts` (15), `planner.test.ts` (36) |
+| Import losses, field-test evidence | `import-honesty.test.ts` (7) |
+| Missions of v0.5 and v0.9 keep every waypoint | `migration.test.ts`, `advanced.test.ts`, browser |
+| 240 random missions, 1,500 stress missions | `random.test.ts`, `stress-a/b/c.test.ts` |
+| Missions that once failed | `regressions.test.ts` (14), ten stored seeds |
 
-About 5,000 further random missions were run during development. They found two defects, which were corrected: legs shorter than Litchi accepts, and an extra photo at the end of an interrupted orbit. In the last 1,570 cases one still had a leg that was too short, with a photo spacing far below any practical setting. The export stops with an error in that case.
+Details, including what was changed in existing tests: `PHASE4_REGRESSION_RESULTS.md`. Performance: `PERFORMANCE.md`.
 
-## Checked by hand against the real internet, from `file://`
+## Checked by hand against the real internet, from `file://` (v0.9.0)
 
 | Service | Result |
 |---|---|
@@ -41,5 +33,3 @@ About 5,000 further random missions were run during development. They found two 
 | EOX Sentinel-2 as XYZ and WMTS | Works |
 | terrestris OSM-WMS | Works |
 | Wrong layer name; server without CORS | Clear error message |
-
-Performance: `PERFORMANCE.md`.

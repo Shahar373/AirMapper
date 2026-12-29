@@ -74,6 +74,18 @@ Until calibration AirMapper shows a range, never one number.
 
 These are engineering choices, not statistics. The pessimistic factor turns DJI's 33 min into about 23 min at full discharge, inside the owner's range.
 
+## Calibration in the application (since v1.0.0-RC1)
+
+One multiplier, a weighted mean of flights in the logarithm, pulled towards 1:
+
+```
+weight of a flight = 1 / (sd^2 + extra^2)       sd = max(12%, spread of the flights)
+prior weight       = 1 / 25%^2
+extra              = 15% other kind, 10% other wind, 8% other battery, 15% no profile
+```
+
+A conservative factor below 1.45 needs three similar flights. All percentages are choices of this project. See `guides/BATTERY_CALIBRATION.md`.
+
 ## Calibration plan
 
 1. T09 records battery percentage, voltage, time and wind for hover and for 3, 5 and 8 m/s in both directions.

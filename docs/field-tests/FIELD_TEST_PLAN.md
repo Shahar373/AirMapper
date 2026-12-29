@@ -4,7 +4,7 @@
 
 ## Before any test
 
-The owner is the remote pilot and decides whether to fly. AirMapper 0.9 contains the generator (`field-tests/generator.html`) and a log for the results: Help or "What each strategy needs", then *Field tests*. A strategy becomes *verified* only when every test that it depends on is recorded as passed.
+The owner is the remote pilot and decides whether to fly. AirMapper contains the generator (`field-tests/generator.html`) and a log for the results: *Settings* or "What each method needs", then *Field tests*. The Hebrew guide for the owner, with forms, is `OWNER_VALIDATION_HE.md`. Start with the import check that needs no flight, `LITCHI_IMPORT_CHECKLIST_HE.md`. A strategy becomes *verified* only when every test that it depends on is recorded as passed.
 
 1. Check that the site, height and date are legal and that airspace is open. See the regulation section in `../research/GIS_SOURCES.md`.
 2. Choose an open, empty field with clear line of sight. No people, roads, buildings or wires under or near the route.
@@ -15,7 +15,7 @@ The owner is the remote pilot and decides whether to fly. AirMapper 0.9 contains
 7. Set the return height above every obstacle and set the signal-lost behaviour on purpose.
 8. Practise taking control: joystick input, pause, and the switch to Sport mode, before the first automated flight.
 
-**Order.** T01, T02 and T03 first. Then T04, T05, T06. T07 and T08 any time after T02. T09 needs a full battery. T10 last. A failed test blocks the tests that depend on it.
+**Order.** T01, T02 and T03 first, then T09. Then T04 and T05: every continuous mission, also a plain nadir grid, depends on T05. T06 decides only about the experimental methods; in the final study those gave no clear advantage, so it is optional for normal use. T07 and T08 any time after T02. T09 needs a full battery. T10 last. A failed test blocks the tests that depend on it.
 
 ## Common equipment
 
@@ -213,7 +213,7 @@ Pass limits below are project choices, not vendor values.
 | Item | Detail |
 |---|---|
 | Objective | Compare strategies end to end in ODM. |
-| CSV fixture | `T10_nadir_grid` and `T10_oblique_double_grid` |
+| CSV fixture | Preferred: two AirMapper missions, double grid with a second angle of -60 against adaptive hybrid. Simple version: `T10_nadir_grid` and `T10_oblique_double_grid` |
 | Path Mode | Curved Turns |
 | Preconditions | T05 and T08 passed; all versions unchanged, plus the common checks |
 | Parameters | 40 x 40 m around an isolated structure that the owner may legally fly over. Line spacing 10 m, 3 m/s, 3 s, pitches -75 and -60 in line pairs |
