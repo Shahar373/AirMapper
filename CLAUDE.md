@@ -71,7 +71,7 @@ node scripts/study.ts    # regenerates docs/research/STRATEGY_STUDY.md
 node scripts/final-study.ts   # regenerates docs/research/SMART3D_FINAL_STUDY.md and .csv (a few minutes)
 node scripts/matrix.ts   # regenerates docs/SMART3D_CAPABILITY_MATRIX.md
 node scripts/perf.mjs    # measures the built app, writes docs/PERFORMANCE.md (--check: no file); needs playwright
-node scripts/screenshots.mjs [pattern]   # docs/screenshots and the pictures of the Hebrew guide; needs playwright
+node scripts/screenshots.mjs [pattern]   # docs/screenshots and the pictures of the Hebrew guide; needs playwright (then reduce the PNG files to 256 colours: they are in the ZIP)
 ```
 
 `npm test` includes three stress suites of 500 random missions (`tests/stress-*.test.ts`). A random mission that ever failed goes into `fixtures/regression-seeds.json` and stays there. `node scripts/e2e.mjs --only "part of a name"` runs single browser tests.
