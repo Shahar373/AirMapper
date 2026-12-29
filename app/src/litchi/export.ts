@@ -2,6 +2,7 @@ import type { Issue, Mission, Project, Waypoint } from '../core/types.ts';
 import { CAMERAS } from '../core/defaults.ts';
 import { dist, type Frame } from '../core/geo.ts';
 import { comparePlan, predictCaptures, resolveAttitude } from '../core/execution.ts';
+import { latestTest } from '../core/smart3d.ts';
 import { ACTION_CODE, HEADER, LIMITS, MAX_ACTIONS } from './schema.ts';
 
 export type ChecklistItem = { code: string; value: string | number; critical: boolean };
@@ -26,6 +27,7 @@ export function compileLitchi(p: Project, m: Mission, f: Frame, opt: { includeEx
   mark('lt-leg-short', 'error', (_, i) => { const l = leg(i); return l !== null && l < LIMITS.legMin; }, { min: LIMITS.legMin });
   mark('lt-leg-long', 'error', (_, i) => { const l = leg(i); return l !== null && l > LIMITS.legMax; }, { max: LIMITS.legMax });
   mark('lt-altitude', 'error', x => x.heightM < LIMITS.altMin || x.heightM > LIMITS.altMax);
+  if (w.length > 1 && w.every(x => Math.abs(x.heightM) < 1)) issues.push({ code: 'lt-ground', severity: 'error' });
   mark('lt-speed', 'error', x => x.speed <= 0 || x.speed > LIMITS.speed, { max: LIMITS.speed });
   mark('lt-pitch', 'error', (_, i) => att[i]!.pitch !== null && (att[i]!.pitch! < -90 || att[i]!.pitch! > 0));
   mark('lt-tilt', 'error', x => x.actions.some(a => a.type === 'tilt' && (a.value < -90 || a.value > 0)));
@@ -68,7 +70,7 @@ const quote = (s: string) => /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` :
 
 /** What nobody has confirmed for this aircraft. Shown with every export that depends on it, until the named field tests are passed. */
 export function unknowns(p: Project, m: Mission): { code: string; tests: string[] }[] {
-  const w = m.waypoints, timed = w.some(x => x.trigger.kind !== 'none'), passed = (t: string) => p.fieldTests.filter(r => r.test === t).sort((a, b) => a.date < b.date ? 1 : -1)[0]?.result === 'pass';
+  const w = m.waypoints, timed = w.some(x => x.trigger.kind !== 'none'), passed = (t: string) => latestTest(p.fieldTests, t)?.result === 'pass';
   const all: [string, string[], boolean][] = [
     ['import', ['T01'], true], ['interval-off', ['T05'], timed && w.some(x => x.trigger.kind === 'none')], ['interval-restart', ['T05'], timed && w.filter(x => x.trigger.kind !== 'none').length > 1], ['first-photo', ['T05'], timed], ['latency', ['T05'], timed],
     ['interpolation', ['T04'], w.some((x, i) => i > 0 && x.pitch.mode === 'fixed' && w[i - 1]!.pitch.mode === 'fixed' && x.pitch.deg !== (w[i - 1]!.pitch as { deg: number }).deg)], ['short-legs', ['T06'], m.passes.some(q => q.mode === 'legstart' || q.mode === 'hold' || q.mode === 'chain')], ['corner-path', ['T08'], m.path === 'curved'], ['stop-action', ['T02'], w.some(x => x.actions.length > 0)], ['multi-action', ['T03'], w.some(x => x.actions.filter(a => a.type === 'photo').length > 1)], ['48', ['T07'], p.settings.camera === '48MP'],

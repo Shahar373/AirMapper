@@ -4,7 +4,7 @@ import type { Area, FieldTest, MissionType, Settings } from '../core/types.ts';
 import { CAMERAS, newId } from '../core/defaults.ts';
 import { fPx } from '../core/camera.ts';
 import { formatPattern, parsePattern, patternCycles } from '../core/pattern.ts';
-import { evidenceFor, STRATEGIES, type EvidenceResult, type PassEvaluation, type StrategyInfo } from '../core/smart3d.ts';
+import { evidenceFor, latestTest, STRATEGIES, type EvidenceResult, type PassEvaluation, type StrategyInfo } from '../core/smart3d.ts';
 import { isStructure, standoff } from '../core/structures.ts';
 import { prisms, wallsOf } from '../core/visibility.ts';
 import { checkSetting } from '../io/project.ts';
@@ -13,6 +13,7 @@ import { h, icon } from './dom.ts';
 import { button, fact, numberField, section, segmented, selectField, textField, toggle } from './fields.ts';
 import { dialog } from './dialogs.ts';
 import { toast } from './toast.ts';
+import { isDay } from '../core/days.ts';
 import { patchSettings, setPrefs, state, update } from './store.ts';
 
 const s = () => state.project.settings;
@@ -84,9 +85,9 @@ export const TESTS = ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T
 /** Log of the owner's real flights. AirMapper never fills it in by itself. */
 export function fieldTestDialog() {
   const f = { test: 'T01', result: '' as '' | FieldTest['result'], date: new Date().toLocaleDateString('en-CA'), app: '', fw: '', note: '' };
-  dialog(t('ft-title'), (close, refresh) => { const r = state.project.fieldTests, last = (k: string) => r.filter(x => x.test === k).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  dialog(t('ft-title'), (close, refresh) => { const r = state.project.fieldTests, last = (k: string) => latestTest(r, k);
     return [h('p', {}, t('ft-intro')), h('p.links', {}, h('a', { href: 'field-tests/generator.html', target: '_blank', rel: 'noopener' }, t('ft-files'))), h('div.tab-body', {}, h('table.data.tests', {}, h('tbody', {}, TESTS.map(k => { const x = last(k); return h('tr', { key: 'ft-' + k }, h('td', {}, ltr(k)), h('td', {}, h('b', {}, t('ft-' + k)), h('small', {}, t('ft-check-' + k))), h('td', {}, x ? h('span.ev', { class: x.result === 'pass' ? 'verified' : x.result === 'fail' ? 'unsupported' : 'experimental' }, `${t('ft-' + x.result)} · ${x.date}`) : h('span.ev', {}, t('ft-untested')))); })))),
-      h('h3', {}, t('ft-add')), h('div.grid2.stacked', {}, selectField({ key: 'ft-test', label: t('ft-test'), value: f.test, options: TESTS.map(k => [k, `${k} · ${t('ft-' + k)}`]), set: v => { f.test = v; refresh(); } }), selectField({ key: 'ft-result', label: t('ft-result'), value: f.result, options: [['', '–'], ['pass', t('ft-pass')], ['partial', t('ft-partial')], ['fail', t('ft-fail')]], set: v => { f.result = v as 'pass'; refresh(); } }), textField({ key: 'ft-date', label: t('cal-date'), ltr: true, value: f.date, set: v => { f.date = v; } }), textField({ key: 'ft-app', label: t('ft-app'), ltr: true, value: f.app, set: v => { f.app = v; } }), textField({ key: 'ft-fw', label: t('ft-fw'), ltr: true, value: f.fw, set: v => { f.fw = v; } }), textField({ key: 'ft-note', label: t('cal-note'), value: f.note, set: v => { f.note = v; } })), h('p.help', {}, t('ft-note-text')),
+      h('h3', {}, t('ft-add')), h('div.grid2.stacked', {}, selectField({ key: 'ft-test', label: t('ft-test'), value: f.test, options: TESTS.map(k => [k, `${k} · ${t('ft-' + k)}`]), set: v => { f.test = v; refresh(); } }), selectField({ key: 'ft-result', label: t('ft-result'), value: f.result, options: [['', '–'], ['pass', t('ft-pass')], ['partial', t('ft-partial')], ['fail', t('ft-fail')]], set: v => { f.result = v as 'pass'; refresh(); } }), textField({ key: 'ft-date', label: t('cal-date'), ltr: true, value: f.date, set: v => { if (!isDay(v.trim())) { toast(t('ft-date-bad'), 'warning'); return false; } f.date = v.trim(); return true; } }), textField({ key: 'ft-app', label: t('ft-app'), ltr: true, value: f.app, set: v => { f.app = v; } }), textField({ key: 'ft-fw', label: t('ft-fw'), ltr: true, value: f.fw, set: v => { f.fw = v; } }), textField({ key: 'ft-note', label: t('cal-note'), value: f.note, set: v => { f.note = v; } })), h('p.help', {}, t('ft-note-text')),
       r.length > 0 && h('table.data', {}, h('tbody', {}, r.map(x => h('tr', { key: 'fr-' + x.id }, h('td', {}, ltr(x.date)), h('td', {}, ltr(x.test)), h('td', {}, t('ft-' + x.result)), h('td', {}, [x.appVersion, x.firmware, x.note].filter(Boolean).join(' · ')), h('td', {}, h('button.icon', { type: 'button', 'aria-label': t('delete'), onClick: () => { update(p => ({ ...p, fieldTests: p.fieldTests.filter(q => q.id !== x.id) })); refresh(); } }, icon('trash', 13))))))),
       h('div.foot', {}, button(t('close'), close, { key: 'no' }), button(t('ft-save'), () => { if (!f.result) return; const note = f.note; update(p => ({ ...p, fieldTests: [...p.fieldTests, { id: newId('x'), test: f.test, date: f.date, result: f.result as 'pass', appVersion: f.app, firmware: f.fw, note }] })); f.result = ''; f.note = ''; refresh(); }, { kind: 'primary', key: 'ft-save', disabled: !f.result }))]; }, true);
 }

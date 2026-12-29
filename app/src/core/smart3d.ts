@@ -11,13 +11,15 @@ import { planHeight, settingsOf } from './planner.ts';
 export type Evidence = 'documented' | 'experimental' | 'unsupported' | 'verified';
 export type EvidenceResult = { planned: true; representable: boolean; state: Evidence; tests: string[]; reason: string };
 /** Tests that a mode depends on. A result counts only when the owner entered it as passed. */
+/** The newest record of one field test. Of two records on one day the one entered later counts. */
+export const latestTest = (l: FieldTest[], test: string) => l.reduce<FieldTest | null>((b, r) => r.test === test && (!b || r.date >= b.date) ? r : b, null);
 export function evidenceFor(mode: NonNullable<PassInfo['mode']>, camera: Settings['camera'], multi: boolean, results: FieldTest[] = []): EvidenceResult {
   let state: Evidence = 'documented', tests = ['T01'], reason = 'line', representable = true;
   if (mode === 'legstart' || mode === 'hold') { state = 'experimental'; tests = ['T04', 'T05', 'T06']; reason = mode; }
   else if (mode === 'chain') { state = 'experimental'; tests = ['T01', 'T08']; reason = 'chain'; }
   else if (mode === 'stop') { tests = multi ? ['T02', 'T03'] : ['T02']; reason = multi ? 'stop-multi' : 'stop'; }
   if (camera === '48MP') { if (mode === 'stop') { state = 'experimental'; tests = [...tests, 'T07']; reason = '48-stop'; } else { state = 'unsupported'; representable = false; reason = '48-interval'; tests = ['T07']; } }
-  const last = (t: string) => results.filter(r => r.test === t).sort((a, b) => a.date < b.date ? 1 : -1)[0]?.result;
+  const last = (t: string) => latestTest(results, t)?.result;
   if (representable && tests.every(t => last(t) === 'pass')) { state = 'verified'; } else if (representable && tests.some(t => last(t) === 'fail')) { state = 'unsupported'; reason = 'failed-test'; }
   return { planned: true, representable, state, tests, reason };
 }

@@ -700,6 +700,13 @@ const D: Record<string, Pair> = {
   // Phase 4: shorter method list
   'types-more': ['עוד {n} שיטות: ניסיוניות ומבנים', '{n} more: experimental and structures'],
   'types-less': ['הצגת השיטות הנפוצות בלבד', 'Show common methods only'],
+  // Phase 4: import and field-test checks
+  'i-im-no-altitude': ['בקובץ אין עמודת גובה. כל הנקודות נרשמו בגובה 0 מ׳. יש להזין גובה לפני השימוש.', 'The file has no altitude column. All waypoints are at 0 m. Enter heights before use.'],
+  'i-im-no-poi': ['{count} נקודות אמורות לכוון את הגימבל לנקודת עניין, אבל בקובץ אין להן נקודת עניין. הגימבל נרשם כחופשי.', '{count} waypoints aim the gimbal at a point of interest that the file does not contain. Their pitch was set to free.'],
+  'i-im-rotation': ['ב-{count} נקודות מוגדר כיוון סיבוב נגד כיוון השעון. AirMapper אינו שומר הגדרה זו, ובייצוא היא תאבד.', '{count} waypoints ask for counter-clockwise rotation. AirMapper does not keep this setting, so an export loses it.'],
+  'ft-date-bad': ['יש להזין תאריך בצורה YYYY-MM-DD', 'Enter the date as YYYY-MM-DD'],
+  // Phase 4: mission at take-off height
+  'i-lt-ground': ['כל נקודות הציון בגובה נקודת ההמראה. יש להזין גובה.', 'All waypoints are at the height of the take-off point. Enter heights.'],
 };
 let lang: Lang = 'he';
 export const getLang = () => lang;
